@@ -22,8 +22,19 @@ export class CreateAssetCommandHandler implements CommandHandler<
     context: IContext,
     command: CreateAssetCommand,
   ): Promise<Result<AssetRecord, Error>> {
-    const asset = Asset.create({ ...command });
+    context.startSection('create-asset.handler.handle');
+    try {
+      const asset = Asset.create({ ...command });
 
-    return this.assetRepository.save(context, asset.toRecord());
+      const result = await this.assetRepository.save(context, asset.toRecord()); 
+
+      if (result.isExceptional()) {
+        return Result.fail(result.exception);
+      }
+
+      return Result.success(result.value);
+    } finally {
+      context.endSection('create-asset.handler.handle');
+    }
   }
 }

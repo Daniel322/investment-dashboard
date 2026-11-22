@@ -42,7 +42,7 @@ export class AssetController {
     if (result.isExceptional()) {
       throw new InternalServerErrorException(result.exception.message);
     }
-
+    console.log(context.sections);
     return result.value;
   }
 }

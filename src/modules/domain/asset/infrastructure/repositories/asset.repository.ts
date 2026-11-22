@@ -23,51 +23,56 @@ export class AssetRepository implements IAssetRepository {
     context: IContext,
     record: AssetRecord,
   ): Promise<Result<AssetRecord, Error>> {
-    const existing = await this.select(context, 'id', record.id, true);
+    context.startSection('asset.repository.save');
+    try {
+      const existing = await this.select(context, 'id', record.id, true);
 
-    if (existing.isExceptional()) {
-      return Result.fail(existing.exception);
+      if (existing.isExceptional()) {
+        return Result.fail(existing.exception);
+      }
+  
+      const saved = existing.value[0]
+        ? await this.database.query<AssetRecord>(
+            context,
+            ASSET_UPDATE_QUERY,
+            this.values(record, [
+              'id',
+              'name',
+              'slug',
+              'type',
+              'price',
+              'rate',
+              'updated_at',
+            ]),
+          )
+        : await this.database.query<AssetRecord>(
+            context,
+            ASSET_INSERT_QUERY,
+            this.values(record, [
+              'id',
+              'name',
+              'slug',
+              'type',
+              'price',
+              'rate',
+              'created_at',
+              'updated_at',
+            ]),
+          );
+  
+      if (saved.isExceptional()) {
+        return Result.fail(saved.exception);
+      }
+  
+      const row = saved.value[0];
+      if (!row) {
+        return Result.fail(new Error(`Asset ${record.id} was not saved`));
+      }
+  
+      return Result.success(row);
+    } finally {
+      context.endSection('asset.repository.save');
     }
-
-    const saved = existing.value[0]
-      ? await this.database.query<AssetRecord>(
-          context,
-          ASSET_UPDATE_QUERY,
-          this.values(record, [
-            'id',
-            'name',
-            'slug',
-            'type',
-            'price',
-            'rate',
-            'updated_at',
-          ]),
-        )
-      : await this.database.query<AssetRecord>(
-          context,
-          ASSET_INSERT_QUERY,
-          this.values(record, [
-            'id',
-            'name',
-            'slug',
-            'type',
-            'price',
-            'rate',
-            'created_at',
-            'updated_at',
-          ]),
-        );
-
-    if (saved.isExceptional()) {
-      return Result.fail(saved.exception);
-    }
-
-    const row = saved.value[0];
-    if (!row) {
-      return Result.fail(new Error(`Asset ${record.id} was not saved`));
-    }
-
-    return Result.success(row);
   }
 
   public async findById(
@@ -108,30 +113,36 @@ export class AssetRepository implements IAssetRepository {
     value: AssetRecord[keyof AssetRecord],
     isForUpdate: boolean = false,
   ): Promise<Result<AssetRecord[], Error>> {
-    const result = await this.database.query<AssetRecord>(
-      context,
-      `
-        SELECT
-          id,
-          name,
-          slug,
-          type,
-          price,
-          rate,
-          created_at,
-          updated_at
-        FROM assets
-        WHERE ${filter} = $1
-        ORDER BY name ASC, id ASC
-        ${isForUpdate ? 'FOR UPDATE' : ''}
-      `,
-      [value],
-    );
-    if (result.isExceptional()) {
-      return Result.fail(result.exception);
-    }
+    context.startSection(`asset.repository.select.${filter}`);
 
-    return Result.success(result.value);
+    try {
+      const result = await this.database.query<AssetRecord>(
+        context,
+        `
+          SELECT
+            id,
+            name,
+            slug,
+            type,
+            price,
+            rate,
+            created_at,
+            updated_at
+          FROM assets
+          WHERE ${filter} = $1
+          ORDER BY name ASC, id ASC
+          ${isForUpdate ? 'FOR UPDATE' : ''}
+        `,
+        [value],
+      );
+      if (result.isExceptional()) {
+        return Result.fail(result.exception);
+      }
+  
+      return Result.success(result.value);
+    } finally {
+      context.endSection(`asset.repository.select.${filter}`);
+    }
   }
 
   private values<const Columns extends readonly AssetColumn[]>(

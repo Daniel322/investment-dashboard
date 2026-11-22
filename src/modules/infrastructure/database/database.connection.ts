@@ -63,6 +63,8 @@ export class DatabaseConnection
     query: string,
     params?: unknown[],
   ): Promise<Result<T[], Error>> {
+    const queryId = Math.random().toString(36).substring(2, 15);
+    context.startSection(`database.connection.query.${queryId}`);
     try {
       const client = context.getClient();
       const result = client
@@ -72,6 +74,8 @@ export class DatabaseConnection
       return Result.success(result.rows as T[]);
     } catch (error) {
       return Result.fail(this.toError(error));
+    } finally {
+      context.endSection(`database.connection.query.${queryId}`);
     }
   }
 
