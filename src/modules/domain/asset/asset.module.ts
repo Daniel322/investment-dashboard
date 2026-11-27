@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { EventModule } from '@domain/event/event.module';
 import { CreateAssetCommandHandler } from './application/command-handlers/create-asset.handler';
 import {
   createAssetCommandHandlerProvider,
@@ -10,6 +11,7 @@ import { IAssetRepository } from './infrastructure/repositories/asset.repository
 import { assetRepositoryProvider } from './infrastructure/repositories/asset.repository.provider';
 
 @Module({
+  imports: [EventModule],
   controllers: [AssetController],
   providers: [
     AssetRepository,

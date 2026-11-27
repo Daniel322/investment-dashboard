@@ -297,6 +297,8 @@ function createContext(): IContext {
     getClient: () => undefined,
     setClient: () => Result.success(),
     clearClient: () => Result.success(),
+    startSection: () => Result.success(),
+    endSection: () => Result.success(),
   };
 }
 

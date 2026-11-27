@@ -1,10 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { IContext } from '@common/context/context.interface';
 import { Result } from '@common/utils/result';
+import { IDatabaseConnection } from '@infrastructure/database/database.interface';
 import { AssetRecord } from '@domain/asset/domain/asset.record';
 import { EAssetType } from '@domain/asset/domain/e-asset-type';
 import { IAssetRepository } from '@domain/asset/infrastructure/repositories/asset.repository.interface';
+import { IEventPublisher } from '@domain/event/application/publishers/event.publisher.interface';
 import { CreateAssetCommand } from '../commands/create-asset.cmd';
+import { AssetCreatedEvent } from '../events/asset-created.event';
 import { CreateAssetCommandHandler } from './create-asset.handler';
 
 jest.mock('node:crypto', () => ({
@@ -17,6 +20,16 @@ describe('CreateAssetCommandHandler', () => {
   const assetId = 'asset-1';
 
   let save: jest.MockedFunction<IAssetRepository['save']>;
+  let publish: jest.MockedFunction<IEventPublisher['publish']>;
+  let startTransaction: jest.MockedFunction<
+    IDatabaseConnection['startTransaction']
+  >;
+  let commitTransaction: jest.MockedFunction<
+    IDatabaseConnection['commitTransaction']
+  >;
+  let rollbackTransaction: jest.MockedFunction<
+    IDatabaseConnection['rollbackTransaction']
+  >;
   let handler: CreateAssetCommandHandler;
 
   beforeEach(() => {
@@ -24,14 +37,28 @@ describe('CreateAssetCommandHandler', () => {
     jest.setSystemTime(now);
     (randomUUID as jest.Mock).mockReturnValue(assetId);
 
-    save = jest.fn();
-    handler = new CreateAssetCommandHandler({
-      save,
-      findById: jest.fn(),
-      findBySlug: jest.fn(),
-      findByName: jest.fn(),
-      findByType: jest.fn(),
-    });
+    save = jest.fn().mockResolvedValue(Result.success(createRecord()));
+    publish = jest.fn().mockResolvedValue(Result.success({ id: 1 }));
+    startTransaction = jest.fn().mockResolvedValue(Result.success());
+    commitTransaction = jest.fn().mockResolvedValue(Result.success());
+    rollbackTransaction = jest.fn().mockResolvedValue(Result.success());
+
+    handler = new CreateAssetCommandHandler(
+      {
+        save,
+        findById: jest.fn(),
+        findBySlug: jest.fn(),
+        findByName: jest.fn(),
+        findByType: jest.fn(),
+      },
+      {
+        query: jest.fn(),
+        startTransaction,
+        commitTransaction,
+        rollbackTransaction,
+      },
+      { publish },
+    );
   });
 
   afterEach(() => {
@@ -39,13 +66,13 @@ describe('CreateAssetCommandHandler', () => {
     jest.clearAllMocks();
   });
 
-  it('creates an asset and saves it through the repository', async () => {
+  it('saves the asset and writes asset.created in one transaction', async () => {
     const command = createCommand();
     const stored = createRecord();
-    save.mockResolvedValue(Result.success(stored));
 
     const result = await handler.handle(context, command);
 
+    expect(startTransaction).toHaveBeenCalledWith(context);
     expect(save).toHaveBeenCalledWith(context, {
       id: assetId,
       name: command.name,
@@ -56,13 +83,78 @@ describe('CreateAssetCommandHandler', () => {
       created_at: now,
       updated_at: now,
     });
+    expect(publishedEvent(publish).toRecord()).toEqual({
+      id: undefined,
+      event: 'asset.created',
+      type: 'asset',
+      payload_id: stored.id,
+      data: stored,
+      created_at: now,
+    });
+    expect(commitTransaction).toHaveBeenCalledWith(context);
+    expect(rollbackTransaction).not.toHaveBeenCalled();
+    expect(callOrder(startTransaction)).toBeLessThan(callOrder(save));
+    expect(callOrder(save)).toBeLessThan(callOrder(publish));
+    expect(callOrder(publish)).toBeLessThan(callOrder(commitTransaction));
     expect(result.isSuccess()).toBe(true);
     expect(result.value).toEqual(stored);
   });
 
-  it('returns the repository error', async () => {
+  it('returns the error and touches nothing when the transaction cannot start', async () => {
+    const error = new Error('connect failed');
+    startTransaction.mockResolvedValue(Result.fail(error));
+
+    const result = await handler.handle(context, createCommand());
+
+    expect(save).not.toHaveBeenCalled();
+    expect(publish).not.toHaveBeenCalled();
+    expect(commitTransaction).not.toHaveBeenCalled();
+    expect(rollbackTransaction).not.toHaveBeenCalled();
+    expect(result.isExceptional()).toBe(true);
+    expect(result.exception).toBe(error);
+  });
+
+  it('rolls back and writes no event when the asset cannot be saved', async () => {
     const error = new Error('save failed');
     save.mockResolvedValue(Result.fail(error));
+
+    const result = await handler.handle(context, createCommand());
+
+    expect(publish).not.toHaveBeenCalled();
+    expect(rollbackTransaction).toHaveBeenCalledWith(context);
+    expect(commitTransaction).not.toHaveBeenCalled();
+    expect(result.isExceptional()).toBe(true);
+    expect(result.exception).toBe(error);
+  });
+
+  it('rolls back the asset when the event cannot be written', async () => {
+    const error = new Error('event insert failed');
+    publish.mockResolvedValue(Result.fail(error));
+
+    const result = await handler.handle(context, createCommand());
+
+    expect(rollbackTransaction).toHaveBeenCalledWith(context);
+    expect(commitTransaction).not.toHaveBeenCalled();
+    expect(result.isExceptional()).toBe(true);
+    expect(result.exception).toBe(error);
+  });
+
+  it('returns the original error when the rollback also fails', async () => {
+    const error = new Error('save failed');
+    save.mockResolvedValue(Result.fail(error));
+    rollbackTransaction.mockResolvedValue(
+      Result.fail(new Error('rollback failed')),
+    );
+
+    const result = await handler.handle(context, createCommand());
+
+    expect(result.isExceptional()).toBe(true);
+    expect(result.exception).toBe(error);
+  });
+
+  it('returns the error when the transaction cannot be committed', async () => {
+    const error = new Error('commit failed');
+    commitTransaction.mockResolvedValue(Result.fail(error));
 
     const result = await handler.handle(context, createCommand());
 
@@ -70,6 +162,21 @@ describe('CreateAssetCommandHandler', () => {
     expect(result.exception).toBe(error);
   });
 });
+
+function publishedEvent(
+  publish: jest.MockedFunction<IEventPublisher['publish']>,
+): AssetCreatedEvent {
+  const event = publish.mock.calls[0]?.[1];
+  if (!(event instanceof AssetCreatedEvent)) {
+    throw new Error('Expected AssetCreatedEvent to be published');
+  }
+
+  return event;
+}
+
+function callOrder(mock: { mock: { invocationCallOrder: number[] } }): number {
+  return mock.mock.invocationCallOrder[0] ?? Number.POSITIVE_INFINITY;
+}
 
 function createCommand(): CreateAssetCommand {
   return new CreateAssetCommand(
@@ -101,5 +208,7 @@ function createContext(): IContext {
     getClient: () => undefined,
     setClient: () => Result.success(),
     clearClient: () => Result.success(),
+    startSection: () => Result.success(),
+    endSection: () => Result.success(),
   };
 }
