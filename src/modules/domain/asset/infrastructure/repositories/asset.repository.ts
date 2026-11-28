@@ -18,7 +18,7 @@ export class AssetRepository implements IAssetRepository {
     @Inject(IDatabaseConnection)
     private readonly database: IDatabaseConnection,
   ) {}
-
+  // TODO: think about add forUpdate flag for block and add update method
   public async save(
     context: IContext,
     record: AssetRecord,
@@ -30,7 +30,7 @@ export class AssetRepository implements IAssetRepository {
       if (existing.isExceptional()) {
         return Result.fail(existing.exception);
       }
-  
+
       const saved = existing.value[0]
         ? await this.database.query<AssetRecord>(
             context,
@@ -59,16 +59,16 @@ export class AssetRepository implements IAssetRepository {
               'updated_at',
             ]),
           );
-  
+
       if (saved.isExceptional()) {
         return Result.fail(saved.exception);
       }
-  
+
       const row = saved.value[0];
       if (!row) {
         return Result.fail(new Error(`Asset ${record.id} was not saved`));
       }
-  
+
       return Result.success(row);
     } finally {
       context.endSection('asset.repository.save');
@@ -138,7 +138,7 @@ export class AssetRepository implements IAssetRepository {
       if (result.isExceptional()) {
         return Result.fail(result.exception);
       }
-  
+
       return Result.success(result.value);
     } finally {
       context.endSection(`asset.repository.select.${filter}`);

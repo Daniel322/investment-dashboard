@@ -5,6 +5,11 @@ import {
   createAssetCommandHandlerProvider,
   ICreateAssetCommandHandler,
 } from './application/command-handlers/create-asset.handler.provider';
+import { AssetPriceUpdatedEventHandler } from './application/event-handlers/asset-price-updated.handler';
+import {
+  assetPriceUpdatedEventHandlerProvider,
+  IAssetPriceUpdatedEventHandler,
+} from './application/event-handlers/asset-price-updated.handler.provider';
 import { AssetController } from './infrastructure/controllers/asset.controller';
 import { AssetRepository } from './infrastructure/repositories/asset.repository';
 import { IAssetRepository } from './infrastructure/repositories/asset.repository.interface';
@@ -18,7 +23,13 @@ import { assetRepositoryProvider } from './infrastructure/repositories/asset.rep
     assetRepositoryProvider,
     CreateAssetCommandHandler,
     createAssetCommandHandlerProvider,
+    AssetPriceUpdatedEventHandler,
+    assetPriceUpdatedEventHandlerProvider,
   ],
-  exports: [IAssetRepository, ICreateAssetCommandHandler],
+  exports: [
+    IAssetRepository,
+    ICreateAssetCommandHandler,
+    IAssetPriceUpdatedEventHandler,
+  ],
 })
 export class AssetModule {}
