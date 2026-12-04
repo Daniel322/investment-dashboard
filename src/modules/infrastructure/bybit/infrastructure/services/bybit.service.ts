@@ -2,6 +2,7 @@ import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AssetOverviewAccountItemV5, RestClientV5 } from 'bybit-api';
 import { IContext } from '@common/context/context.interface';
+import { Price } from '@common/value-objects/price';
 import { Result } from '@common/utils/result';
 import {
   BybitAccountBalance,
@@ -38,7 +39,7 @@ export class BybitService implements OnModuleInit, IBybitService {
   public async getPrice(
     context: IContext,
     symbol: string,
-  ): Promise<Result<number, Error>> {
+  ): Promise<Result<Price, Error>> {
     context.startSection('bybit.service.get-price');
     try {
       const response = await this.client.getTickers({
@@ -60,14 +61,14 @@ export class BybitService implements OnModuleInit, IBybitService {
         return Result.fail(new Error(`Ticker ${symbol} not found on Bybit`));
       }
 
-      const price = Number(ticker.lastPrice);
-      if (ticker.lastPrice === '' || Number.isNaN(price)) {
+      const price = Price.fromDecimal(ticker.lastPrice);
+      if (price.isExceptional()) {
         return Result.fail(
           new Error(`Invalid ${symbol} price from Bybit: ${ticker.lastPrice}`),
         );
       }
 
-      return Result.success(price);
+      return Result.success(price.value);
     } catch (error) {
       return Result.fail(
         error instanceof Error ? error : new Error(String(error)),
@@ -101,8 +102,10 @@ export class BybitService implements OnModuleInit, IBybitService {
 
       return Result.success({
         currency: BALANCE_CURRENCY,
-        total:
-          funding.equity + trading.equity + earn.equity + copyTrading.equity,
+        total: funding.equity
+          .plus(trading.equity)
+          .plus(earn.equity)
+          .plus(copyTrading.equity),
         funding,
         trading,
         earn,
@@ -123,33 +126,34 @@ export class BybitService implements OnModuleInit, IBybitService {
   ): BybitAccountBalance {
     const account = accounts.find((item) => item.accountType === accountType);
     if (account === undefined) {
-      return { equity: 0, coins: [] };
+      return { equity: Price.fromMinor(0), coins: [] };
     }
 
     const details = [
       ...(account.coinDetail ?? []),
       ...(account.categories ?? []).flatMap((category) => category.coinDetail),
     ];
-    const coins = new Map<string, number>();
+    const coins = new Map<string, Price>();
     for (const detail of details) {
+      const equity = this.toPrice(detail.equity);
       coins.set(
         detail.coin,
-        (coins.get(detail.coin) ?? 0) + this.amount(detail.equity),
+        (coins.get(detail.coin) ?? Price.fromMinor(0)).plus(equity),
       );
     }
 
     return {
-      equity: this.amount(account.totalEquity),
+      equity: this.toPrice(account.totalEquity),
       coins: [...coins].map(([coin, equity]) => ({ coin, equity })),
     };
   }
 
-  private amount(value: string): number {
-    const amount = Number(value);
-    if (value === '' || Number.isNaN(amount)) {
+  private toPrice(value: string): Price {
+    const price = Price.fromDecimal(value);
+    if (price.isExceptional()) {
       throw new Error(`Invalid amount from Bybit: ${value}`);
     }
 
-    return amount;
+    return price.value;
   }
 }

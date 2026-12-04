@@ -1,19 +1,20 @@
 import { IContext } from '@common/context/context.interface';
+import { Price } from '@common/value-objects/price';
 import { Result } from '@common/utils/result';
 
 export type BybitCoinBalance = {
   coin: string;
-  equity: number;
+  equity: Price;
 };
 
 export type BybitAccountBalance = {
-  equity: number;
+  equity: Price;
   coins: BybitCoinBalance[];
 };
 
 export type BybitBalance = {
   currency: string;
-  total: number;
+  total: Price;
   funding: BybitAccountBalance;
   trading: BybitAccountBalance;
   earn: BybitAccountBalance;
@@ -23,6 +24,6 @@ export type BybitBalance = {
 export const IBybitService = Symbol('IBybitService');
 
 export type IBybitService = {
-  getPrice(context: IContext, symbol: string): Promise<Result<number, Error>>;
+  getPrice(context: IContext, symbol: string): Promise<Result<Price, Error>>;
   getBalance(context: IContext): Promise<Result<BybitBalance, Error>>;
 };

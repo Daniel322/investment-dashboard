@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { IContext } from '@common/context/context.interface';
+import { Price } from '@common/value-objects/price';
 import { Result } from '@common/utils/result';
 import { IDatabaseConnection } from '@infrastructure/database/database.interface';
 import { AssetRecord } from '@domain/asset/domain/asset.record';
@@ -78,7 +79,7 @@ describe('CreateAssetCommandHandler', () => {
       name: command.name,
       slug: command.slug,
       type: command.type,
-      price: command.price,
+      price: command.price.minor,
       rate: command.rate,
       created_at: now,
       updated_at: now,
@@ -161,6 +162,26 @@ describe('CreateAssetCommandHandler', () => {
     expect(result.isExceptional()).toBe(true);
     expect(result.exception).toBe(error);
   });
+
+  it('returns an error when the price is negative', async () => {
+    const command = new CreateAssetCommand(
+      'Bitcoin',
+      'bitcoin',
+      EAssetType.Crypto,
+      Price.fromMinor(-10000),
+      1,
+    );
+
+    const result = await handler.handle(context, command);
+
+    expect(startTransaction).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
+    expect(publish).not.toHaveBeenCalled();
+    expect(result.isExceptional()).toBe(true);
+    expect(result.exception).toEqual(
+      new Error('Asset price cannot be negative'),
+    );
+  });
 });
 
 function publishedEvent(
@@ -183,7 +204,7 @@ function createCommand(): CreateAssetCommand {
     'Bitcoin',
     'bitcoin',
     EAssetType.Crypto,
-    100,
+    Price.fromMinor(10000),
     1,
   );
 }
@@ -194,7 +215,7 @@ function createRecord(overrides: Partial<AssetRecord> = {}): AssetRecord {
     name: 'Bitcoin',
     slug: 'bitcoin',
     type: EAssetType.Crypto,
-    price: 100,
+    price: 10000,
     rate: 1,
     created_at: new Date('2024-06-01T00:00:00.000Z'),
     updated_at: new Date('2024-06-01T00:00:00.000Z'),

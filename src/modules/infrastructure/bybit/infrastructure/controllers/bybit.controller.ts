@@ -8,6 +8,7 @@ import {
   Param,
 } from '@nestjs/common';
 import { Context } from '@common/context/context';
+import { Price } from '@common/value-objects/price';
 import {
   BybitBalance,
   IBybitService,
@@ -24,7 +25,7 @@ export class BybitController {
   public async getPrice(
     @Param('symbol') symbol: string,
     @Headers('x-request-id') requestId?: string,
-  ): Promise<{ symbol: string; price: number }> {
+  ): Promise<{ symbol: string; price: Price }> {
     const context = new Context(requestId ?? randomUUID());
 
     const result = await this.bybitService.getPrice(context, symbol);

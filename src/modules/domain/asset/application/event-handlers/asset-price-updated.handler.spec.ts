@@ -1,4 +1,5 @@
 import { IContext } from '@common/context/context.interface';
+import { Price } from '@common/value-objects/price';
 import { Result } from '@common/utils/result';
 import { IDatabaseConnection } from '@infrastructure/database/database.interface';
 import { AssetRecord } from '@domain/asset/domain/asset.record';
@@ -31,7 +32,7 @@ describe('AssetPriceUpdatedEventHandler', () => {
     findById = jest.fn().mockResolvedValue(Result.success(createRecord()));
     save = jest
       .fn()
-      .mockResolvedValue(Result.success(createRecord({ price: 120 })));
+      .mockResolvedValue(Result.success(createRecord({ price: 12000 })));
     startTransaction = jest.fn().mockResolvedValue(Result.success());
     commitTransaction = jest.fn().mockResolvedValue(Result.success());
     rollbackTransaction = jest.fn().mockResolvedValue(Result.success());
@@ -59,8 +60,8 @@ describe('AssetPriceUpdatedEventHandler', () => {
   });
 
   it('updates the asset price from the event in one transaction', async () => {
-    const event = new AssetPriceUpdatedEvent('asset-1', 120);
-    const stored = createRecord({ price: 120, updated_at: now });
+    const event = new AssetPriceUpdatedEvent('asset-1', Price.fromMinor(12000));
+    const stored = createRecord({ price: 12000, updated_at: now });
     save.mockResolvedValue(Result.success(stored));
 
     const result = await handler.handle(context, event);
@@ -68,7 +69,7 @@ describe('AssetPriceUpdatedEventHandler', () => {
     expect(findById).toHaveBeenCalledWith(context, 'asset-1');
     expect(save).toHaveBeenCalledWith(context, {
       ...createRecord(),
-      price: 120,
+      price: 12000,
       updated_at: now,
     });
     expect(commitTransaction).toHaveBeenCalledWith(context);
@@ -86,7 +87,7 @@ describe('AssetPriceUpdatedEventHandler', () => {
 
     const result = await handler.handle(
       context,
-      new AssetPriceUpdatedEvent('asset-1', 120),
+      new AssetPriceUpdatedEvent('asset-1', Price.fromMinor(12000)),
     );
 
     expect(findById).not.toHaveBeenCalled();
@@ -97,13 +98,28 @@ describe('AssetPriceUpdatedEventHandler', () => {
     expect(result.exception).toBe(error);
   });
 
+  it('rolls back when the event price is negative', async () => {
+    const event = new AssetPriceUpdatedEvent('asset-1', Price.fromMinor(-120));
+
+    const result = await handler.handle(context, event);
+
+    expect(findById).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
+    expect(rollbackTransaction).toHaveBeenCalledWith(context);
+    expect(commitTransaction).not.toHaveBeenCalled();
+    expect(result.isExceptional()).toBe(true);
+    expect(result.exception).toEqual(
+      new Error('Asset price cannot be negative'),
+    );
+  });
+
   it('rolls back when the asset cannot be loaded', async () => {
     const error = new Error('select failed');
     findById.mockResolvedValue(Result.fail(error));
 
     const result = await handler.handle(
       context,
-      new AssetPriceUpdatedEvent('asset-1', 120),
+      new AssetPriceUpdatedEvent('asset-1', Price.fromMinor(12000)),
     );
 
     expect(save).not.toHaveBeenCalled();
@@ -118,7 +134,7 @@ describe('AssetPriceUpdatedEventHandler', () => {
 
     const result = await handler.handle(
       context,
-      new AssetPriceUpdatedEvent('asset-1', 120),
+      new AssetPriceUpdatedEvent('asset-1', Price.fromMinor(12000)),
     );
 
     expect(save).not.toHaveBeenCalled();
@@ -133,7 +149,7 @@ describe('AssetPriceUpdatedEventHandler', () => {
 
     const result = await handler.handle(
       context,
-      new AssetPriceUpdatedEvent('asset-1', 120),
+      new AssetPriceUpdatedEvent('asset-1', Price.fromMinor(12000)),
     );
 
     expect(rollbackTransaction).toHaveBeenCalledWith(context);
@@ -151,7 +167,7 @@ describe('AssetPriceUpdatedEventHandler', () => {
 
     const result = await handler.handle(
       context,
-      new AssetPriceUpdatedEvent('asset-1', 120),
+      new AssetPriceUpdatedEvent('asset-1', Price.fromMinor(12000)),
     );
 
     expect(result.isExceptional()).toBe(true);
@@ -164,7 +180,7 @@ describe('AssetPriceUpdatedEventHandler', () => {
 
     const result = await handler.handle(
       context,
-      new AssetPriceUpdatedEvent('asset-1', 120),
+      new AssetPriceUpdatedEvent('asset-1', Price.fromMinor(12000)),
     );
 
     expect(result.isExceptional()).toBe(true);
@@ -182,7 +198,7 @@ function createRecord(overrides: Partial<AssetRecord> = {}): AssetRecord {
     name: 'Bitcoin',
     slug: 'bitcoin',
     type: EAssetType.Crypto,
-    price: 100,
+    price: 10000,
     rate: 1,
     created_at: new Date('2024-06-01T00:00:00.000Z'),
     updated_at: new Date('2024-06-01T00:00:00.000Z'),

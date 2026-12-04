@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { CommandHandler } from '@common/cmd-handler/command.handler';
 import { IContext } from '@common/context/context.interface';
+import { Price } from '@common/value-objects/price';
 import { Result } from '@common/utils/result';
 import { IDatabaseConnection } from '@infrastructure/database/database.interface';
 import { Asset } from '@domain/asset/domain/asset.model';
@@ -31,6 +32,12 @@ export class AssetPriceUpdatedEventHandler implements CommandHandler<
         return Result.fail(started.exception);
       }
 
+      const price = Price.fromMinor(event.data.price);
+      if (price.isNegative()) {
+        await this.database.rollbackTransaction(context);
+        return Result.fail(new Error('Asset price cannot be negative'));
+      }
+
       const found = await this.assetRepository.findById(context, event.data.id);
       if (found.isExceptional()) {
         await this.database.rollbackTransaction(context);
@@ -42,7 +49,7 @@ export class AssetPriceUpdatedEventHandler implements CommandHandler<
       }
 
       const asset = Asset.fromRecord(found.value);
-      asset.updatePrice(event.data.price);
+      asset.updatePrice(price);
       const saved = await this.assetRepository.save(context, asset.toRecord());
       if (saved.isExceptional()) {
         await this.database.rollbackTransaction(context);

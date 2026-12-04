@@ -38,7 +38,7 @@ function createRecord(): AssetRecord {
     name: 'Bitcoin',
     slug: 'bitcoin',
     type: EAssetType.Crypto,
-    price: 100,
+    price: 10000,
     rate: 1,
     created_at: new Date('2024-06-01T00:00:00.000Z'),
     updated_at: new Date('2024-06-01T00:00:00.000Z'),

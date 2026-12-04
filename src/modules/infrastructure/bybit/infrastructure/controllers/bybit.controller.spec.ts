@@ -1,5 +1,6 @@
 import { InternalServerErrorException } from '@nestjs/common';
 import { Context } from '@common/context/context';
+import { Price } from '@common/value-objects/price';
 import { Result } from '@common/utils/result';
 import { BybitController } from './bybit.controller';
 import {
@@ -19,14 +20,16 @@ describe('BybitController', () => {
   });
 
   describe('getPrice', () => {
-    it('returns the symbol price', async () => {
-      getPrice.mockResolvedValue(Result.success(97543.21));
+    it('returns the symbol price as a decimal string', async () => {
+      getPrice.mockResolvedValue(Result.success(Price.fromMinor(9754321)));
 
       const response = await controller.getPrice('BTCUSDT', 'request-1');
 
       expect(getPrice).toHaveBeenCalledWith(expect.any(Context), 'BTCUSDT');
       expect(getPrice.mock.calls[0]?.[0].requestId).toBe('request-1');
-      expect(response).toEqual({ symbol: 'BTCUSDT', price: 97543.21 });
+      expect(response.symbol).toBe('BTCUSDT');
+      expect(response.price.minor).toBe(9754321);
+      expect(JSON.stringify(response)).toContain('"price":"97543.21"');
     });
 
     it('responds with 500 when the price cannot be loaded', async () => {
@@ -39,14 +42,15 @@ describe('BybitController', () => {
   });
 
   describe('getBalance', () => {
-    it('returns the bybit balance', async () => {
+    it('returns the bybit balance with decimal string amounts', async () => {
       const balance = createBalance();
       getBalance.mockResolvedValue(Result.success(balance));
 
       const response = await controller.getBalance('request-1');
 
       expect(getBalance.mock.calls[0]?.[0].requestId).toBe('request-1');
-      expect(response).toEqual(balance);
+      expect(response.total.minor).toBe(100);
+      expect(JSON.stringify(response)).toContain('"total":"1"');
     });
 
     it('generates a request id when the header is missing', async () => {
@@ -70,12 +74,15 @@ describe('BybitController', () => {
 });
 
 function createBalance(): BybitBalance {
-  const empty = { equity: 0, coins: [] };
+  const empty = { equity: Price.fromMinor(0), coins: [] };
 
   return {
     currency: 'USD',
-    total: 100,
-    funding: { equity: 100, coins: [{ coin: 'USDT', equity: 100 }] },
+    total: Price.fromMinor(100),
+    funding: {
+      equity: Price.fromMinor(100),
+      coins: [{ coin: 'USDT', equity: Price.fromMinor(100) }],
+    },
     trading: empty,
     earn: empty,
     copyTrading: empty,

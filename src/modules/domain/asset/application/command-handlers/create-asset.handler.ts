@@ -30,6 +30,10 @@ export class CreateAssetCommandHandler implements CommandHandler<
   ): Promise<Result<AssetRecord, Error>> {
     context.startSection('create-asset.handler.handle');
     try {
+      if (command.price.isNegative()) {
+        return Result.fail(new Error('Asset price cannot be negative'));
+      }
+
       const started = await this.database.startTransaction(context);
       if (started.isExceptional()) {
         return Result.fail(started.exception);

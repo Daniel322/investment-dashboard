@@ -6,7 +6,7 @@ type Section = {
   start: Date;
   end?: Date;
   duration?: number;
-}
+};
 
 export class Context implements IContext {
   public readonly requestId: string;
@@ -15,7 +15,7 @@ export class Context implements IContext {
 
   constructor(requestId: string) {
     this.requestId = requestId;
-    this._sections = new Map;
+    this._sections = new Map();
   }
 
   public getClient(): PoolClient | undefined {

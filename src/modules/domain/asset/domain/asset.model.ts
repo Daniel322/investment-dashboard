@@ -1,18 +1,22 @@
 import { randomUUID } from 'node:crypto';
+import { Price } from '@common/value-objects/price';
 import { AssetRecord } from './asset.record';
 import { EAssetType } from './e-asset-type';
 
-type CreateAssetData = Pick<
-  AssetRecord,
-  'name' | 'slug' | 'type' | 'rate' | 'price'
->;
+type CreateAssetData = {
+  name: AssetRecord['name'];
+  slug: AssetRecord['slug'];
+  type: EAssetType;
+  rate: AssetRecord['rate'];
+  price: Price;
+};
 
 export class Asset {
   public readonly id: string;
   public readonly name: string;
   public readonly slug: string;
   public readonly type: EAssetType;
-  private _price: number;
+  private _price: Price;
   public readonly rate: number;
   public readonly createdAt: Date;
   private _updatedAt: Date;
@@ -31,29 +35,38 @@ export class Asset {
     this.name = name;
     this.slug = slug;
     this.type = type;
-    this._price = price;
+    this._price = Price.fromMinor(price);
     this.rate = rate;
     this.createdAt = created_at;
     this._updatedAt = updated_at;
   }
 
-  public static create(record: CreateAssetData): Asset {
-    return new Asset(record as AssetRecord);
+  public static create(data: CreateAssetData): Asset {
+    return new Asset({
+      id: randomUUID(),
+      name: data.name,
+      slug: data.slug,
+      type: data.type,
+      rate: data.rate,
+      price: data.price.minor,
+      created_at: new Date(),
+      updated_at: new Date(),
+    });
   }
 
   public static fromRecord(record: AssetRecord): Asset {
     return new Asset(record);
   }
 
-  public get price(): number {
+  public get price(): Price {
     return this._price;
   }
 
   public get updatedAt(): Date {
     return this._updatedAt;
   }
-  // TODO validate price if negative or NaN
-  public updatePrice(price: number): void {
+
+  public updatePrice(price: Price): void {
     this._price = price;
     this._updatedAt = new Date();
   }
@@ -64,7 +77,7 @@ export class Asset {
       name: this.name,
       slug: this.slug,
       type: this.type,
-      price: this.price,
+      price: this.price.minor,
       rate: this.rate,
       created_at: this.createdAt,
       updated_at: this.updatedAt,

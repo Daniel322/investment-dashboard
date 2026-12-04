@@ -95,7 +95,8 @@ describe('BybitService', () => {
         symbol: 'BTCUSDT',
       });
       expect(result.isSuccess()).toBe(true);
-      expect(result.value).toBe(97543.21);
+      expect(result.value.minor).toBe(9754321);
+      expect(result.value.toString()).toBe('97543.21');
     });
 
     it('fails when bybit returns an error code', async () => {
@@ -216,17 +217,17 @@ describe('BybitService', () => {
         valuationCurrency: 'USD',
       });
       expect(result.isSuccess()).toBe(true);
-      expect(result.value).toEqual({
-        currency: 'USD',
-        total: 3450.5,
-        funding: {
-          equity: 1000.5,
-          coins: [{ coin: 'USDT', equity: 1000.5 }],
-        },
-        trading: { equity: 2000, coins: [{ coin: 'BTC', equity: 0.02 }] },
-        earn: { equity: 300, coins: [{ coin: 'USDT', equity: 300 }] },
-        copyTrading: { equity: 150, coins: [{ coin: 'USDT', equity: 150 }] },
-      });
+      expect(result.value.currency).toBe('USD');
+      expect(result.value.total.minor).toBe(345050);
+      expect(result.value.total.toString()).toBe('3450.5');
+      expect(result.value.funding.equity.toString()).toBe('1000.5');
+      expect(result.value.funding.coins).toHaveLength(1);
+      expect(result.value.funding.coins[0]?.coin).toBe('USDT');
+      expect(result.value.funding.coins[0]?.equity.toString()).toBe('1000.5');
+      expect(result.value.trading.equity.minor).toBe(200000);
+      expect(result.value.trading.coins[0]?.equity.minor).toBe(2);
+      expect(result.value.earn.equity.minor).toBe(30000);
+      expect(result.value.copyTrading.equity.minor).toBe(15000);
     });
 
     it('returns empty accounts that bybit did not report', async () => {
@@ -235,14 +236,14 @@ describe('BybitService', () => {
 
       const result = await service.getBalance(context);
 
-      expect(result.value).toEqual({
-        currency: 'USD',
-        total: 0,
-        funding: { equity: 0, coins: [] },
-        trading: { equity: 0, coins: [] },
-        earn: { equity: 0, coins: [] },
-        copyTrading: { equity: 0, coins: [] },
-      });
+      expect(result.isSuccess()).toBe(true);
+      expect(result.value.currency).toBe('USD');
+      expect(result.value.total.toString()).toBe('0');
+      expect(result.value.funding.equity.toString()).toBe('0');
+      expect(result.value.funding.coins).toEqual([]);
+      expect(result.value.trading.equity.toString()).toBe('0');
+      expect(result.value.earn.equity.toString()).toBe('0');
+      expect(result.value.copyTrading.equity.toString()).toBe('0');
     });
 
     it('fails when bybit returns an error code', async () => {

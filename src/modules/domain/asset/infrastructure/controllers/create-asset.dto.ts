@@ -13,8 +13,10 @@ export class CreateAssetDto {
   @IsEnum(EAssetType)
   public readonly type!: EAssetType;
 
-  @IsNumber()
-  public readonly price!: number;
+  /** Decimal string in USD, e.g. "97543.21". */
+  @IsString()
+  @IsNotEmpty()
+  public readonly price!: string;
 
   @IsNumber()
   public readonly rate!: number;
