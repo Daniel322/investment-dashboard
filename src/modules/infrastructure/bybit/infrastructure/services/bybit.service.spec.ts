@@ -2,6 +2,7 @@ import { ConfigService } from '@nestjs/config';
 import { AssetOverviewAccountItemV5, RestClientV5 } from 'bybit-api';
 import { IContext } from '@common/context/context.interface';
 import { Result } from '@common/utils/result';
+import { BybitError } from '../../application/bybit.error';
 import { BybitService } from './bybit.service';
 
 jest.mock('@nestjs/config', () => ({
@@ -33,14 +34,17 @@ describe('BybitService', () => {
     jest.clearAllMocks();
   });
 
-  it('creates the client with the api key from config', () => {
+  it('creates the client with the api key from config and a request timeout', () => {
     new BybitService(createConfig({ testnet: true }));
 
-    expect(RestClient).toHaveBeenCalledWith({
-      key: 'api-key',
-      secret: 'api-secret',
-      testnet: true,
-    });
+    expect(RestClient).toHaveBeenCalledWith(
+      {
+        key: 'api-key',
+        secret: 'api-secret',
+        testnet: true,
+      },
+      { timeout: 10_000 },
+    );
   });
 
   it('uses the live environment when testnet is not configured', () => {
@@ -48,6 +52,7 @@ describe('BybitService', () => {
 
     expect(RestClient).toHaveBeenCalledWith(
       expect.objectContaining({ testnet: false }),
+      { timeout: 10_000 },
     );
   });
 
@@ -109,10 +114,29 @@ describe('BybitService', () => {
 
       const result = await service.getPrice(context, 'UNKNOWN');
 
-      expect(result.isExceptional()).toBe(true);
       expect(result.exception.message).toBe(
         'Failed to get UNKNOWN price from Bybit: Not supported symbols (10001)',
       );
+      expect(failure(result).retriable).toBe(false);
+    });
+
+    it('marks a server error returned with HTTP 200 as retriable', async () => {
+      getTickers.mockResolvedValue({
+        retCode: 10016,
+        retMsg: 'Server error.',
+        result: { category: '', list: [] },
+      });
+      const service = new BybitService(createConfig());
+
+      const result = await service.getPrice(context, 'BTCUSDT');
+
+      const exception = failure(result);
+      expect(exception.message).toBe(
+        'Failed to get BTCUSDT price from Bybit: Server error. (10016)',
+      );
+      expect(exception.status).toBe(200);
+      expect(exception.code).toBe(10016);
+      expect(exception.retriable).toBe(true);
     });
 
     it('fails when the symbol is not in the response', async () => {
@@ -121,10 +145,10 @@ describe('BybitService', () => {
 
       const result = await service.getPrice(context, 'BTCUSDT');
 
-      expect(result.isExceptional()).toBe(true);
       expect(result.exception.message).toBe(
         'Ticker BTCUSDT not found on Bybit',
       );
+      expect(failure(result).retriable).toBe(false);
     });
 
     it('fails when the price is not a number', async () => {
@@ -135,21 +159,77 @@ describe('BybitService', () => {
 
       const result = await service.getPrice(context, 'BTCUSDT');
 
-      expect(result.isExceptional()).toBe(true);
       expect(result.exception.message).toBe(
         'Invalid BTCUSDT price from Bybit: ',
       );
+      expect(failure(result).retriable).toBe(false);
     });
+  });
 
-    it('returns the request error', async () => {
-      const error = new Error('network error');
+  describe('error classification', () => {
+    const context = createContext();
+
+    it.each<[number, number | undefined, boolean]>([
+      [429, undefined, true],
+      [500, undefined, true],
+      [502, undefined, true],
+      [503, undefined, true],
+      [504, undefined, true],
+      [403, 10006, true],
+      [403, 10005, false],
+      [400, undefined, false],
+      [401, undefined, false],
+      [404, undefined, false],
+    ])(
+      'maps HTTP %i with retCode %p to retriable %p',
+      async (status, retCode, retriable) => {
+        getTickers.mockRejectedValue(httpFailure(status, retCode));
+        const service = new BybitService(createConfig());
+
+        const result = await service.getPrice(context, 'BTCUSDT');
+
+        const exception = failure(result);
+        expect(exception).toBeInstanceOf(BybitError);
+        expect(exception.status).toBe(status);
+        expect(exception.code).toBe(retCode);
+        expect(exception.retriable).toBe(retriable);
+        expect(exception.message).toBe(
+          `Failed to get BTCUSDT price from Bybit: HTTP ${status}${
+            retCode === undefined ? '' : ` (Too many visits ${retCode})`
+          }`,
+        );
+      },
+    );
+
+    it('wraps a transport failure as retriable and keeps it as the cause', async () => {
+      const error = Object.assign(new Error('timeout of 10000ms exceeded'), {
+        code: 'ECONNABORTED',
+        request: {},
+      });
       getTickers.mockRejectedValue(error);
       const service = new BybitService(createConfig());
 
       const result = await service.getPrice(context, 'BTCUSDT');
 
-      expect(result.isExceptional()).toBe(true);
-      expect(result.exception).toBe(error);
+      const exception = failure(result);
+      expect(exception.message).toBe(
+        'Failed to get BTCUSDT price from Bybit: timeout of 10000ms exceeded',
+      );
+      expect(exception.retriable).toBe(true);
+      expect(exception.cause).toBe(error);
+    });
+
+    it('does not retry a request setup failure thrown as a string', async () => {
+      getTickers.mockRejectedValue('No base URL found for region');
+      const service = new BybitService(createConfig());
+
+      const result = await service.getPrice(context, 'BTCUSDT');
+
+      const exception = failure(result);
+      expect(exception.message).toBe(
+        'Failed to get BTCUSDT price from Bybit: No base URL found for region',
+      );
+      expect(exception.retriable).toBe(false);
     });
   });
 
@@ -256,10 +336,10 @@ describe('BybitService', () => {
 
       const result = await service.getBalance(context);
 
-      expect(result.isExceptional()).toBe(true);
       expect(result.exception.message).toBe(
         'Failed to get balance from Bybit: Permission denied (10005)',
       );
+      expect(failure(result).retriable).toBe(false);
     });
 
     it('fails when an amount is not a number', async () => {
@@ -272,22 +352,45 @@ describe('BybitService', () => {
 
       const result = await service.getBalance(context);
 
-      expect(result.isExceptional()).toBe(true);
       expect(result.exception.message).toBe('Invalid amount from Bybit: abc');
+      expect(failure(result).retriable).toBe(false);
     });
 
-    it('returns the request error', async () => {
-      const error = new Error('network error');
-      getAssetOverview.mockRejectedValue(error);
+    it('wraps an HTTP failure', async () => {
+      getAssetOverview.mockRejectedValue(httpFailure(503));
       const service = new BybitService(createConfig());
 
       const result = await service.getBalance(context);
 
-      expect(result.isExceptional()).toBe(true);
-      expect(result.exception).toBe(error);
+      const exception = failure(result);
+      expect(exception.message).toBe(
+        'Failed to get balance from Bybit: HTTP 503',
+      );
+      expect(exception.retriable).toBe(true);
     });
   });
 });
+
+function failure<T>(result: Result<T, Error>): BybitError {
+  if (!result.isExceptional() || !(result.exception instanceof BybitError)) {
+    throw new Error('Expected an exceptional result with BybitError');
+  }
+
+  return result.exception;
+}
+
+/** Даёт объект в той форме, в которой bybit-api бросает сбойный HTTP-ответ. */
+function httpFailure(status: number, retCode?: number): unknown {
+  return {
+    code: status,
+    message: 'HTTP failure',
+    body:
+      retCode === undefined
+        ? 'gateway error'
+        : { retCode, retMsg: 'Too many visits' },
+    headers: {},
+  };
+}
 
 function createOverviewResponse(
   list: Array<Partial<AssetOverviewAccountItemV5>>,

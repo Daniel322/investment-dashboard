@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { IContext } from '@common/context/context.interface';
+import { AppError } from '@common/errors/app.error';
 import { Result } from '@common/utils/result';
 import { IDatabaseConnection } from '@infrastructure/database/database.interface';
 import { AssetRecord } from '@domain/asset/domain/asset.record';
@@ -18,7 +19,7 @@ export class AssetRepository implements IAssetRepository {
     @Inject(IDatabaseConnection)
     private readonly database: IDatabaseConnection,
   ) {}
-  // TODO: think about add forUpdate flag for block and add update method
+  // TODO: подумать про флаг forUpdate для блокировки и добавить метод update
   public async save(
     context: IContext,
     record: AssetRecord,
@@ -66,7 +67,7 @@ export class AssetRepository implements IAssetRepository {
 
       const row = saved.value[0];
       if (!row) {
-        return Result.fail(new Error(`Asset ${record.id} was not saved`));
+        return Result.fail(new AppError(`Asset ${record.id} was not saved`));
       }
 
       return Result.success(row);

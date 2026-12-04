@@ -1,4 +1,5 @@
 import { IContext } from '@common/context/context.interface';
+import { AppError } from '@common/errors/app.error';
 import { Result } from '@common/utils/result';
 import { IDatabaseConnection } from '@infrastructure/database/database.interface';
 import { EventRecord, UnsavedEventRecord } from '../../domain/event.record';
@@ -81,7 +82,7 @@ describe('EventRepository', () => {
 
       expect(query).toHaveBeenCalledTimes(1);
       expect(result.isExceptional()).toBe(true);
-      expect(result.exception).toEqual(new Error('Event 1 does not exist'));
+      expect(result.exception).toEqual(new AppError('Event 1 does not exist'));
     });
 
     it('returns the database error when the row cannot be locked', async () => {

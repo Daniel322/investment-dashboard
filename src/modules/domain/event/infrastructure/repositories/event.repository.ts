@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { IContext } from '@common/context/context.interface';
+import { AppError } from '@common/errors/app.error';
 import { Result } from '@common/utils/result';
 import { IDatabaseConnection } from '@infrastructure/database/database.interface';
 import {
@@ -34,7 +35,7 @@ export class EventRepository implements IEventRepository {
       const row = saved.value[0];
       if (!row) {
         return Result.fail(
-          new Error(`Event ${record.id ?? record.event} was not saved`),
+          new AppError(`Event ${record.id ?? record.event} was not saved`),
         );
       }
 
@@ -81,7 +82,7 @@ export class EventRepository implements IEventRepository {
     }
 
     if (!existing.value[0]) {
-      return Result.fail(new Error(`Event ${record.id} does not exist`));
+      return Result.fail(new AppError(`Event ${record.id} does not exist`));
     }
 
     return this.database.query<EventRecord<T>>(context, EVENT_UPDATE_QUERY, [

@@ -1,3 +1,4 @@
+import { AppError } from '../errors/app.error';
 import { Price } from './price';
 
 describe('Price', () => {
@@ -51,7 +52,9 @@ describe('Price', () => {
         const result = Price.fromDecimal(input);
 
         expect(result.isExceptional()).toBe(true);
-        expect(result.exception).toEqual(new Error(`Invalid price: ${input}`));
+        expect(result.exception).toEqual(
+          new AppError(`Invalid price: ${input}`),
+        );
       }
     });
 
@@ -60,7 +63,9 @@ describe('Price', () => {
         const result = Price.fromDecimal(input);
 
         expect(result.isExceptional()).toBe(true);
-        expect(result.exception).toEqual(new Error(`Invalid price: ${input}`));
+        expect(result.exception).toEqual(
+          new AppError(`Invalid price: ${input}`),
+        );
       }
     });
   });

@@ -27,7 +27,7 @@ describe('AssetController', () => {
 
     const command = passedCommand(handle);
     expect(command.name).toBe('Bitcoin');
-    expect(command.slug).toBe('bitcoin');
+    expect(command.slug.toString()).toBe('bitcoin');
     expect(command.type).toBe(EAssetType.Crypto);
     expect(command.price.minor).toBe(10050);
     expect(command.rate).toBe(1);
@@ -36,6 +36,14 @@ describe('AssetController', () => {
     expect(response.rate).toBe(1);
     expect(response.price.minor).toBe(10000);
     expect(JSON.stringify(response)).toContain('"price":"100"');
+  });
+
+  it('rejects an invalid slug with 400', async () => {
+    await expect(
+      controller.create(createDto({ slug: 'btc usd' })),
+    ).rejects.toThrow(new BadRequestException('Invalid slug: btc usd'));
+
+    expect(handle).not.toHaveBeenCalled();
   });
 
   it('rejects an invalid price string with 400', async () => {

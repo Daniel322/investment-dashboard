@@ -1,4 +1,5 @@
 import { PoolClient } from 'pg';
+import { AppError } from '../errors/app.error';
 import { Context } from './context';
 
 describe('Context', () => {
@@ -39,7 +40,7 @@ describe('Context', () => {
     expect(result.isSuccess()).toBe(false);
     expect(result.isExceptional()).toBe(true);
     expect(result.exception).toEqual(
-      new Error(`Transaction already started (${requestId})`),
+      new AppError(`Transaction already started (${requestId})`),
     );
     expect(context.getClient()).toBe(client);
   });

@@ -7,7 +7,9 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { Pool, PoolClient } from 'pg';
 import { IContext } from '@common/context/context.interface';
+import { AppError } from '@common/errors/app.error';
 import { Result } from '@common/utils/result';
+import { toDatabaseError } from './database.error';
 import { IDatabaseConnection } from './database.interface';
 
 @Injectable()
@@ -73,7 +75,7 @@ export class DatabaseConnection
 
       return Result.success(result.rows as T[]);
     } catch (error) {
-      return Result.fail(this.toError(error));
+      return Result.fail(toDatabaseError(error));
     } finally {
       context.endSection(`database.connection.query.${queryId}`);
     }
@@ -84,7 +86,7 @@ export class DatabaseConnection
   ): Promise<Result<void, Error>> {
     if (context.getClient()) {
       return Result.fail(
-        new Error(`Transaction already started (${context.requestId})`),
+        new AppError(`Transaction already started (${context.requestId})`),
       );
     }
 
@@ -92,7 +94,7 @@ export class DatabaseConnection
     try {
       client = await this.pool.connect();
     } catch (error) {
-      return Result.fail(this.toError(error));
+      return Result.fail(toDatabaseError(error));
     }
 
     try {
@@ -105,7 +107,7 @@ export class DatabaseConnection
 
       return Result.success();
     } catch (error) {
-      const exception = this.toError(error);
+      const exception = toDatabaseError(error);
       client.release(exception);
       return Result.fail(exception);
     }
@@ -130,7 +132,7 @@ export class DatabaseConnection
     const client = context.getClient();
     if (!client) {
       return Result.fail(
-        new Error(`No active transaction (${context.requestId})`),
+        new AppError(`No active transaction (${context.requestId})`),
       );
     }
 
@@ -140,7 +142,7 @@ export class DatabaseConnection
       client.release();
       return Result.success();
     } catch (error) {
-      const exception = this.toError(error);
+      const exception = toDatabaseError(error);
       client.release(exception);
       return Result.fail(exception);
     }
@@ -152,9 +154,5 @@ export class DatabaseConnection
     }
 
     await this.pool.end();
-  }
-
-  private toError(error: unknown): Error {
-    return error instanceof Error ? error : new Error(String(error));
   }
 }

@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { IContext } from '@common/context/context.interface';
+import { AppError } from '@common/errors/app.error';
 import { Price } from '@common/value-objects/price';
+import { Slug } from '@common/value-objects/slug';
 import { Result } from '@common/utils/result';
 import { IDatabaseConnection } from '@infrastructure/database/database.interface';
 import { AssetRecord } from '@domain/asset/domain/asset.record';
@@ -77,7 +79,7 @@ describe('CreateAssetCommandHandler', () => {
     expect(save).toHaveBeenCalledWith(context, {
       id: assetId,
       name: command.name,
-      slug: command.slug,
+      slug: command.slug.toString(),
       type: command.type,
       price: command.price.minor,
       rate: command.rate,
@@ -166,7 +168,7 @@ describe('CreateAssetCommandHandler', () => {
   it('returns an error when the price is negative', async () => {
     const command = new CreateAssetCommand(
       'Bitcoin',
-      'bitcoin',
+      Slug.fromRecord('bitcoin'),
       EAssetType.Crypto,
       Price.fromMinor(-10000),
       1,
@@ -179,7 +181,7 @@ describe('CreateAssetCommandHandler', () => {
     expect(publish).not.toHaveBeenCalled();
     expect(result.isExceptional()).toBe(true);
     expect(result.exception).toEqual(
-      new Error('Asset price cannot be negative'),
+      new AppError('Asset price cannot be negative'),
     );
   });
 });
@@ -202,7 +204,7 @@ function callOrder(mock: { mock: { invocationCallOrder: number[] } }): number {
 function createCommand(): CreateAssetCommand {
   return new CreateAssetCommand(
     'Bitcoin',
-    'bitcoin',
+    Slug.fromRecord('bitcoin'),
     EAssetType.Crypto,
     Price.fromMinor(10000),
     1,

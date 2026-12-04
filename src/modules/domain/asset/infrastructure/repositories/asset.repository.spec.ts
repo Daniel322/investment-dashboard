@@ -1,4 +1,5 @@
 import { IContext } from '@common/context/context.interface';
+import { AppError } from '@common/errors/app.error';
 import { Result } from '@common/utils/result';
 import { IDatabaseConnection } from '@infrastructure/database/database.interface';
 import { AssetRecord } from '../../domain/asset.record';
@@ -136,7 +137,7 @@ describe('AssetRepository', () => {
 
       expect(result.isExceptional()).toBe(true);
       expect(result.exception).toEqual(
-        new Error('Asset asset-1 was not saved'),
+        new AppError('Asset asset-1 was not saved'),
       );
     });
   });

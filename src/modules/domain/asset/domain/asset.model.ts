@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { Price } from '@common/value-objects/price';
+import { Slug } from '@common/value-objects/slug';
 import { AssetRecord } from './asset.record';
 import { EAssetType } from './e-asset-type';
 
 type CreateAssetData = {
   name: AssetRecord['name'];
-  slug: AssetRecord['slug'];
+  slug: Slug;
   type: EAssetType;
   rate: AssetRecord['rate'];
   price: Price;
@@ -14,7 +15,7 @@ type CreateAssetData = {
 export class Asset {
   public readonly id: string;
   public readonly name: string;
-  public readonly slug: string;
+  public readonly slug: Slug;
   public readonly type: EAssetType;
   private _price: Price;
   public readonly rate: number;
@@ -33,7 +34,7 @@ export class Asset {
   }: AssetRecord) {
     this.id = id;
     this.name = name;
-    this.slug = slug;
+    this.slug = Slug.fromRecord(slug);
     this.type = type;
     this._price = Price.fromMinor(price);
     this.rate = rate;
@@ -45,7 +46,7 @@ export class Asset {
     return new Asset({
       id: randomUUID(),
       name: data.name,
-      slug: data.slug,
+      slug: data.slug.toString(),
       type: data.type,
       rate: data.rate,
       price: data.price.minor,
@@ -75,7 +76,7 @@ export class Asset {
     return {
       id: this.id,
       name: this.name,
-      slug: this.slug,
+      slug: this.slug.toString(),
       type: this.type,
       price: this.price.minor,
       rate: this.rate,

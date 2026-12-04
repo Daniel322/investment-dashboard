@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import { Context } from '@common/context/context';
 import { Price } from '@common/value-objects/price';
+import { Slug } from '@common/value-objects/slug';
 import type { AssetRecord } from '../../domain/asset.record';
 import { CreateAssetCommand } from '../../application/commands/create-asset.cmd';
 import { CreateAssetCommandHandler } from '../../application/command-handlers/create-asset.handler';
@@ -36,7 +37,7 @@ export class AssetController {
     const context = new Context(requestId ?? randomUUID());
     const command = new CreateAssetCommand(
       body.name,
-      body.slug,
+      this.parseSlug(body.slug),
       body.type,
       this.parsePrice(body.price),
       body.rate,
@@ -48,6 +49,15 @@ export class AssetController {
     }
 
     return { ...result.value, price: Price.fromMinor(result.value.price) };
+  }
+
+  private parseSlug(input: string): Slug {
+    const slug = Slug.create(input);
+    if (slug.isExceptional()) {
+      throw new BadRequestException(slug.exception.message);
+    }
+
+    return slug.value;
   }
 
   private parsePrice(input: string): Price {

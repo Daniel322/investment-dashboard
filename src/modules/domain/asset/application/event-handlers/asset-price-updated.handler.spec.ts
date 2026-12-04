@@ -1,4 +1,5 @@
 import { IContext } from '@common/context/context.interface';
+import { AppError } from '@common/errors/app.error';
 import { Price } from '@common/value-objects/price';
 import { Result } from '@common/utils/result';
 import { IDatabaseConnection } from '@infrastructure/database/database.interface';
@@ -109,7 +110,7 @@ describe('AssetPriceUpdatedEventHandler', () => {
     expect(commitTransaction).not.toHaveBeenCalled();
     expect(result.isExceptional()).toBe(true);
     expect(result.exception).toEqual(
-      new Error('Asset price cannot be negative'),
+      new AppError('Asset price cannot be negative'),
     );
   });
 

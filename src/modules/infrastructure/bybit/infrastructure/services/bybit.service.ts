@@ -4,6 +4,7 @@ import { AssetOverviewAccountItemV5, RestClientV5 } from 'bybit-api';
 import { IContext } from '@common/context/context.interface';
 import { Price } from '@common/value-objects/price';
 import { Result } from '@common/utils/result';
+import { BybitError } from '../../application/bybit.error';
 import {
   BybitAccountBalance,
   BybitBalance,
@@ -11,6 +12,20 @@ import {
 } from '../../application/bybit.service.interface';
 
 const BALANCE_CURRENCY = 'USD';
+/** Таймаут одного HTTP-запроса. В bybit-api по умолчанию 5 минут. */
+const REQUEST_TIMEOUT_MS = 10_000;
+const HTTP_OK = 200;
+/** Коды Bybit из тела ответа, при которых сбой обычно проходит сам. */
+const RETRIABLE_CODES = new Set([10000, 10006, 10016]);
+
+/**
+ * Форма, в которой bybit-api бросает сбойный HTTP-ответ: не Error, а простой объект.
+ */
+type BybitHttpFailure = {
+  code: number;
+  message?: string;
+  body?: { retCode?: number; retMsg?: string } | string;
+};
 
 @Injectable()
 export class BybitService implements OnModuleInit, IBybitService {
@@ -18,11 +33,14 @@ export class BybitService implements OnModuleInit, IBybitService {
   private readonly client: RestClientV5;
 
   constructor(configService: ConfigService) {
-    this.client = new RestClientV5({
-      key: configService.getOrThrow<string>('bybit.apiKey'),
-      secret: configService.getOrThrow<string>('bybit.apiSecret'),
-      testnet: configService.get<boolean>('bybit.testnet', false),
-    });
+    this.client = new RestClientV5(
+      {
+        key: configService.getOrThrow<string>('bybit.apiKey'),
+        secret: configService.getOrThrow<string>('bybit.apiSecret'),
+        testnet: configService.get<boolean>('bybit.testnet', false),
+      },
+      { timeout: REQUEST_TIMEOUT_MS },
+    );
   }
 
   public async onModuleInit(): Promise<void> {
@@ -48,8 +66,13 @@ export class BybitService implements OnModuleInit, IBybitService {
       });
       if (response.retCode !== 0) {
         return Result.fail(
-          new Error(
+          new BybitError(
             `Failed to get ${symbol} price from Bybit: ${response.retMsg} (${response.retCode})`,
+            {
+              status: HTTP_OK,
+              code: response.retCode,
+              retriable: RETRIABLE_CODES.has(response.retCode),
+            },
           ),
         );
       }
@@ -58,21 +81,30 @@ export class BybitService implements OnModuleInit, IBybitService {
         (item) => item.symbol === symbol,
       );
       if (ticker === undefined) {
-        return Result.fail(new Error(`Ticker ${symbol} not found on Bybit`));
+        return Result.fail(
+          new BybitError(`Ticker ${symbol} not found on Bybit`, {
+            status: HTTP_OK,
+            retriable: false,
+          }),
+        );
       }
 
       const price = Price.fromDecimal(ticker.lastPrice);
       if (price.isExceptional()) {
         return Result.fail(
-          new Error(`Invalid ${symbol} price from Bybit: ${ticker.lastPrice}`),
+          new BybitError(
+            `Invalid ${symbol} price from Bybit: ${ticker.lastPrice}`,
+            {
+              status: HTTP_OK,
+              retriable: false,
+            },
+          ),
         );
       }
 
       return Result.success(price.value);
     } catch (error) {
-      return Result.fail(
-        error instanceof Error ? error : new Error(String(error)),
-      );
+      return Result.fail(this.toError(`${symbol} price`, error));
     } finally {
       context.endSection('bybit.service.get-price');
     }
@@ -88,8 +120,13 @@ export class BybitService implements OnModuleInit, IBybitService {
       });
       if (response.retCode !== 0) {
         return Result.fail(
-          new Error(
+          new BybitError(
             `Failed to get balance from Bybit: ${response.retMsg} (${response.retCode})`,
+            {
+              status: HTTP_OK,
+              code: response.retCode,
+              retriable: RETRIABLE_CODES.has(response.retCode),
+            },
           ),
         );
       }
@@ -112,9 +149,7 @@ export class BybitService implements OnModuleInit, IBybitService {
         copyTrading,
       });
     } catch (error) {
-      return Result.fail(
-        error instanceof Error ? error : new Error(String(error)),
-      );
+      return Result.fail(this.toError('balance', error));
     } finally {
       context.endSection('bybit.service.get-balance');
     }
@@ -151,9 +186,66 @@ export class BybitService implements OnModuleInit, IBybitService {
   private toPrice(value: string): Price {
     const price = Price.fromDecimal(value);
     if (price.isExceptional()) {
-      throw new Error(`Invalid amount from Bybit: ${value}`);
+      throw new BybitError(`Invalid amount from Bybit: ${value}`, {
+        retriable: false,
+      });
     }
 
     return price.value;
   }
+
+  /** Приводит любое брошенное bybit-api значение к BybitError. */
+  private toError(subject: string, error: unknown): BybitError {
+    if (error instanceof BybitError) {
+      return error;
+    }
+
+    const prefix = `Failed to get ${subject} from Bybit`;
+    if (isHttpFailure(error)) {
+      const code =
+        typeof error.body === 'object' ? error.body?.retCode : undefined;
+      const retMsg =
+        typeof error.body === 'object' ? error.body?.retMsg : undefined;
+      return new BybitError(
+        `${prefix}: HTTP ${error.code}${code === undefined ? '' : ` (${retMsg} ${code})`}`,
+        {
+          status: error.code,
+          code,
+          retriable: isRetriable(error.code, code),
+          cause: error,
+        },
+      );
+    }
+
+    // Запрос отправлен, но ответа не было (таймаут, обрыв соединения): bybit-api пробрасывает ошибку транспорта.
+    if (error instanceof Error) {
+      return new BybitError(`${prefix}: ${error.message}`, {
+        retriable: true,
+        cause: error,
+      });
+    }
+
+    // Остальное — ошибки подготовки запроса, bybit-api бросает их строкой.
+    return new BybitError(`${prefix}: ${String(error)}`, {
+      retriable: false,
+      cause: error,
+    });
+  }
+}
+
+function isHttpFailure(error: unknown): error is BybitHttpFailure {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    typeof (error as { code?: unknown }).code === 'number' &&
+    'body' in error
+  );
+}
+
+function isRetriable(status?: number, code?: number): boolean {
+  if (status === 429 || (status !== undefined && status >= 500)) {
+    return true;
+  }
+
+  return code !== undefined && RETRIABLE_CODES.has(code);
 }

@@ -3,7 +3,7 @@ import { Event } from '@domain/event/domain/event.model';
 
 export type AssetPriceUpdatedData = {
   id: string;
-  /** Price in USD, integer cents (1/100 USD). */
+  /** Цена в USD, целые центы (1/100 USD). */
   price: number;
 };
 

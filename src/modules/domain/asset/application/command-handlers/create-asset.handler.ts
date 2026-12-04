@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { CommandHandler } from '@common/cmd-handler/command.handler';
 import { IContext } from '@common/context/context.interface';
+import { AppError } from '@common/errors/app.error';
 import { Result } from '@common/utils/result';
 import { IDatabaseConnection } from '@infrastructure/database/database.interface';
 import { Asset } from '@domain/asset/domain/asset.model';
@@ -31,7 +32,7 @@ export class CreateAssetCommandHandler implements CommandHandler<
     context.startSection('create-asset.handler.handle');
     try {
       if (command.price.isNegative()) {
-        return Result.fail(new Error('Asset price cannot be negative'));
+        return Result.fail(new AppError('Asset price cannot be negative'));
       }
 
       const started = await this.database.startTransaction(context);

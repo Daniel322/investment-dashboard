@@ -1,5 +1,6 @@
 import { PoolClient } from 'pg';
 import { IContext } from './context.interface';
+import { AppError } from '../errors/app.error';
 import { Result } from '../utils/result';
 
 type Section = {
@@ -25,7 +26,7 @@ export class Context implements IContext {
   public setClient(client: PoolClient): Result<void, Error> {
     if (this.client) {
       return Result.fail(
-        new Error(`Transaction already started (${this.requestId})`),
+        new AppError(`Transaction already started (${this.requestId})`),
       );
     }
 
@@ -39,7 +40,7 @@ export class Context implements IContext {
 
   public startSection(name: string): Result<void, Error> {
     if (this._sections.has(name)) {
-      return Result.fail(new Error(`Section ${name} already started`));
+      return Result.fail(new AppError(`Section ${name} already started`));
     }
 
     this._sections.set(name, {
@@ -51,7 +52,7 @@ export class Context implements IContext {
 
   public endSection(name: string): Result<void, Error> {
     if (!this._sections.has(name)) {
-      return Result.fail(new Error(`Section ${name} not found`));
+      return Result.fail(new AppError(`Section ${name} not found`));
     }
 
     const section = this._sections.get(name)!;
