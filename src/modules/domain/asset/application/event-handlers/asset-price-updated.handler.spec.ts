@@ -45,6 +45,8 @@ describe('AssetPriceUpdatedEventHandler', () => {
         findBySlug: jest.fn(),
         findByName: jest.fn(),
         findByType: jest.fn(),
+        list: jest.fn(),
+        search: jest.fn(),
       },
       {
         query: jest.fn(),

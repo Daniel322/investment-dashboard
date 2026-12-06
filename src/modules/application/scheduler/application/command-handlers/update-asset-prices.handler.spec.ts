@@ -67,6 +67,8 @@ describe('UpdateAssetPricesCommandHandler', () => {
         findBySlug: jest.fn(),
         findByName: jest.fn(),
         findByType,
+        list: jest.fn(),
+        search: jest.fn(),
       },
       { getPrice, getBalance: jest.fn() },
       { publish },

@@ -2,6 +2,10 @@ import { IContext } from '@common/context/context.interface';
 import { AppError } from '@common/errors/app.error';
 import { Result } from '@common/utils/result';
 import { IDatabaseConnection } from '@infrastructure/database/database.interface';
+import {
+  AssetSort,
+  EAssetSortField,
+} from '../../application/queries/asset-sort';
 import { AssetRecord } from '../../domain/asset.record';
 import { EAssetType } from '../../domain/e-asset-type';
 import { AssetRepository } from './asset.repository';
@@ -269,6 +273,122 @@ describe('AssetRepository', () => {
       query.mockResolvedValue(Result.fail(error));
 
       const result = await repository.findByType(context, EAssetType.Crypto);
+
+      expect(result.isExceptional()).toBe(true);
+      expect(result.exception).toBe(error);
+    });
+  });
+
+  describe('list', () => {
+    const page = {
+      limit: 50,
+      offset: 0,
+      sort: new AssetSort(EAssetSortField.Name, false),
+    };
+
+    it('returns the page of every asset', async () => {
+      const records = [createRecord()];
+      query.mockResolvedValue(Result.success(records));
+
+      const result = await repository.list(context, page);
+
+      expect(calledSql(query)).not.toContain('WHERE');
+      expect(calledSql(query)).toContain('ORDER BY name ASC, id ASC');
+      expect(calledSql(query)).toContain('LIMIT $1 OFFSET $2');
+      expect(calledParams(query)).toEqual([50, 0]);
+      expect(result.isSuccess()).toBe(true);
+      expect(result.value).toEqual(records);
+    });
+
+    it('filters the page by type', async () => {
+      query.mockResolvedValue(Result.success([]));
+
+      const result = await repository.list(context, {
+        ...page,
+        type: EAssetType.Crypto,
+      });
+
+      expect(calledSql(query)).toContain('WHERE type = $1');
+      expect(calledSql(query)).toContain('LIMIT $2 OFFSET $3');
+      expect(calledParams(query)).toEqual([EAssetType.Crypto, 50, 0]);
+      expect(result.isSuccess()).toBe(true);
+      expect(result.value).toEqual([]);
+    });
+
+    it('sorts the page by the field in the requested direction', async () => {
+      query.mockResolvedValue(Result.success([]));
+
+      await repository.list(context, {
+        ...page,
+        sort: new AssetSort(EAssetSortField.Price, true),
+      });
+
+      expect(calledSql(query)).toContain('ORDER BY price DESC, id ASC');
+    });
+
+    it('refuses a field outside the whitelist without touching the database', async () => {
+      const result = await repository.list(context, {
+        ...page,
+        sort: {
+          field: 'name; DROP TABLE assets' as EAssetSortField,
+          descending: false,
+        },
+      });
+
+      expect(query).not.toHaveBeenCalled();
+      expect(result.isExceptional()).toBe(true);
+      expect(result.exception).toEqual(
+        new AppError('Assets cannot be sorted by name; DROP TABLE assets'),
+      );
+    });
+
+    it('returns the database error', async () => {
+      const error = new Error('select failed');
+      query.mockResolvedValue(Result.fail(error));
+
+      const result = await repository.list(context, page);
+
+      expect(result.isExceptional()).toBe(true);
+      expect(result.exception).toBe(error);
+    });
+  });
+
+  describe('search', () => {
+    const page = {
+      limit: 10,
+      offset: 0,
+      sort: new AssetSort(EAssetSortField.Name, false),
+    };
+
+    it('searches the text in type, slug and name', async () => {
+      const records = [createRecord()];
+      query.mockResolvedValue(Result.success(records));
+
+      const result = await repository.search(context, { ...page, text: 'bit' });
+
+      expect(calledSql(query)).toContain("type ILIKE $1 ESCAPE '\\'");
+      expect(calledSql(query)).toContain("slug ILIKE $1 ESCAPE '\\'");
+      expect(calledSql(query)).toContain("name ILIKE $1 ESCAPE '\\'");
+      expect(calledSql(query)).toContain('ORDER BY name ASC, id ASC');
+      expect(calledSql(query)).toContain('LIMIT $2 OFFSET $3');
+      expect(calledParams(query)).toEqual(['%bit%', 10, 0]);
+      expect(result.isSuccess()).toBe(true);
+      expect(result.value).toEqual(records);
+    });
+
+    it('treats the LIKE wildcards in the text as plain characters', async () => {
+      query.mockResolvedValue(Result.success([]));
+
+      await repository.search(context, { ...page, text: '100%_a\\b' });
+
+      expect(calledParams(query)?.[0]).toBe('%100\\%\\_a\\\\b%');
+    });
+
+    it('returns the database error', async () => {
+      const error = new Error('select failed');
+      query.mockResolvedValue(Result.fail(error));
+
+      const result = await repository.search(context, { ...page, text: 'bit' });
 
       expect(result.isExceptional()).toBe(true);
       expect(result.exception).toBe(error);

@@ -10,6 +10,16 @@ import {
   assetPriceUpdatedEventHandlerProvider,
   IAssetPriceUpdatedEventHandler,
 } from './application/event-handlers/asset-price-updated.handler.provider';
+import { ListAssetsQueryHandler } from './application/query-handlers/list-assets.handler';
+import {
+  IListAssetsQueryHandler,
+  listAssetsQueryHandlerProvider,
+} from './application/query-handlers/list-assets.handler.provider';
+import { SearchAssetsQueryHandler } from './application/query-handlers/search-assets.handler';
+import {
+  ISearchAssetsQueryHandler,
+  searchAssetsQueryHandlerProvider,
+} from './application/query-handlers/search-assets.handler.provider';
 import { AssetController } from './infrastructure/controllers/asset.controller';
 import { AssetPriceUpdatedListener } from './infrastructure/events/asset-price-updated.listener';
 import { AssetRepository } from './infrastructure/repositories/asset.repository';
@@ -26,12 +36,18 @@ import { assetRepositoryProvider } from './infrastructure/repositories/asset.rep
     createAssetCommandHandlerProvider,
     AssetPriceUpdatedEventHandler,
     assetPriceUpdatedEventHandlerProvider,
+    ListAssetsQueryHandler,
+    listAssetsQueryHandlerProvider,
+    SearchAssetsQueryHandler,
+    searchAssetsQueryHandlerProvider,
     AssetPriceUpdatedListener,
   ],
   exports: [
     IAssetRepository,
     ICreateAssetCommandHandler,
     IAssetPriceUpdatedEventHandler,
+    IListAssetsQueryHandler,
+    ISearchAssetsQueryHandler,
   ],
 })
 export class AssetModule {}

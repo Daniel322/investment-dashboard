@@ -1,0 +1,199 @@
+import type { Server } from 'node:http';
+import { INestApplication, Logger, ValidationPipe } from '@nestjs/common';
+import { APP_PIPE } from '@nestjs/core';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { Result } from '@common/utils/result';
+import {
+  AssetSort,
+  EAssetSortField,
+} from '@domain/asset/application/queries/asset-sort';
+import { AssetRecord } from '@domain/asset/domain/asset.record';
+import { EAssetType } from '@domain/asset/domain/e-asset-type';
+import { ICreateAssetCommandHandler } from '../../application/command-handlers/create-asset.handler.provider';
+import { ListAssetsQuery } from '../../application/queries/list-assets.query';
+import { SearchAssetsQuery } from '../../application/queries/search-assets.query';
+import { ListAssetsQueryHandler } from '../../application/query-handlers/list-assets.handler';
+import { IListAssetsQueryHandler } from '../../application/query-handlers/list-assets.handler.provider';
+import { SearchAssetsQueryHandler } from '../../application/query-handlers/search-assets.handler';
+import { ISearchAssetsQueryHandler } from '../../application/query-handlers/search-assets.handler.provider';
+import { AssetController } from './asset.controller';
+
+describe('AssetController over HTTP', () => {
+  let list: jest.MockedFunction<ListAssetsQueryHandler['handle']>;
+  let search: jest.MockedFunction<SearchAssetsQueryHandler['handle']>;
+  let app: INestApplication<Server>;
+
+  beforeEach(async () => {
+    list = jest.fn().mockResolvedValue(Result.success([createRecord()]));
+    search = jest.fn().mockResolvedValue(Result.success([createRecord()]));
+    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const moduleRef = await Test.createTestingModule({
+      controllers: [AssetController],
+      providers: [
+        // Та же регистрация пайпа, что в AppModule.
+        {
+          provide: APP_PIPE,
+          useValue: new ValidationPipe({ transform: true }),
+        },
+        {
+          provide: ICreateAssetCommandHandler,
+          useValue: { handle: jest.fn() },
+        },
+        { provide: IListAssetsQueryHandler, useValue: { handle: list } },
+        { provide: ISearchAssetsQueryHandler, useValue: { handle: search } },
+      ],
+    }).compile();
+    app = moduleRef.createNestApplication();
+    await app.init();
+  });
+
+  afterEach(async () => {
+    await app.close();
+    jest.restoreAllMocks();
+  });
+
+  describe('GET /api/v1/assets/list', () => {
+    it('responds with the first 50 assets sorted by name', async () => {
+      await request(app.getHttpServer())
+        .get('/api/v1/assets/list')
+        .expect(200)
+        .expect([createResponse()]);
+
+      expect(list).toHaveBeenCalledTimes(1);
+      const [context, query] = list.mock.calls[0] ?? [];
+      expect(context.requestId).toEqual(expect.any(String));
+      expect(query).toEqual(
+        new ListAssetsQuery(
+          undefined,
+          50,
+          0,
+          new AssetSort(EAssetSortField.Name, false),
+        ),
+      );
+    });
+
+    it('passes the type filter, the page, the sort and the request id', async () => {
+      await request(app.getHttpServer())
+        .get('/api/v1/assets/list?type=crypto&limit=10&offset=20&sort=-price')
+        .set('x-request-id', 'request-1')
+        .expect(200);
+
+      expect(list.mock.calls[0]?.[0].requestId).toBe('request-1');
+      expect(list.mock.calls[0]?.[1]).toEqual(
+        new ListAssetsQuery(
+          EAssetType.Crypto,
+          10,
+          20,
+          new AssetSort(EAssetSortField.Price, true),
+        ),
+      );
+    });
+
+    it('ignores unknown query parameters', async () => {
+      await request(app.getHttpServer())
+        .get('/api/v1/assets/list?page=2')
+        .expect(200);
+
+      expect(list.mock.calls[0]?.[1]).toEqual(
+        new ListAssetsQuery(
+          undefined,
+          50,
+          0,
+          new AssetSort(EAssetSortField.Name, false),
+        ),
+      );
+    });
+
+    it.each([
+      ['an unknown type', 'type=crypto1'],
+      ['a zero limit', 'limit=0'],
+      ['a limit above 100', 'limit=101'],
+      ['a non-numeric limit', 'limit=abc'],
+      ['a negative offset', 'offset=-1'],
+      ['a sort field outside the list', 'sort=id'],
+    ])('rejects %s with 400', async (_case, params) => {
+      await request(app.getHttpServer())
+        .get(`/api/v1/assets/list?${params}`)
+        .expect(400);
+
+      expect(list).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('GET /api/v1/assets/search', () => {
+    it('searches with the trimmed text and responds with the assets', async () => {
+      await request(app.getHttpServer())
+        .get('/api/v1/assets/search?text=%20bit%20&limit=5&sort=-updated_at')
+        .expect(200)
+        .expect([createResponse()]);
+
+      expect(search).toHaveBeenCalledTimes(1);
+      expect(search.mock.calls[0]?.[1]).toEqual(
+        new SearchAssetsQuery(
+          'bit',
+          5,
+          0,
+          new AssetSort(EAssetSortField.UpdatedAt, true),
+        ),
+      );
+    });
+
+    it('responds with an empty array when nothing is found', async () => {
+      search.mockResolvedValue(Result.success([]));
+
+      await request(app.getHttpServer())
+        .get('/api/v1/assets/search?text=nothing')
+        .expect(200)
+        .expect([]);
+    });
+
+    it('responds with 500 when the handler fails', async () => {
+      search.mockResolvedValue(Result.fail(new Error('select failed')));
+
+      await request(app.getHttpServer())
+        .get('/api/v1/assets/search?text=bit')
+        .expect(500);
+    });
+
+    it.each([
+      ['a missing text', ''],
+      ['an empty text', 'text='],
+      ['a whitespace text', 'text=%20%20'],
+      ['a text longer than 100 characters', `text=${'a'.repeat(101)}`],
+      ['a limit above 100', 'text=bit&limit=101'],
+    ])('rejects %s with 400', async (_case, params) => {
+      await request(app.getHttpServer())
+        .get(`/api/v1/assets/search?${params}`)
+        .expect(400);
+
+      expect(search).not.toHaveBeenCalled();
+    });
+  });
+});
+
+function createResponse(): Record<string, unknown> {
+  return {
+    id: 'asset-1',
+    name: 'Bitcoin',
+    slug: 'bitcoin',
+    type: EAssetType.Crypto,
+    price: '100',
+    rate: 1,
+    created_at: '2024-06-01T00:00:00.000Z',
+    updated_at: '2024-06-01T00:00:00.000Z',
+  };
+}
+
+function createRecord(): AssetRecord {
+  return {
+    id: 'asset-1',
+    name: 'Bitcoin',
+    slug: 'bitcoin',
+    type: EAssetType.Crypto,
+    price: 10000,
+    rate: 1,
+    created_at: new Date('2024-06-01T00:00:00.000Z'),
+    updated_at: new Date('2024-06-01T00:00:00.000Z'),
+  };
+}

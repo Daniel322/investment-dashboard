@@ -22,7 +22,7 @@ import { SchedulerModule } from './application/scheduler/scheduler.module';
   providers: [
     {
       provide: APP_PIPE,
-      useClass: ValidationPipe,
+      useValue: new ValidationPipe({ transform: true }),
     },
   ],
 })

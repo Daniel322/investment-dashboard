@@ -2,13 +2,24 @@ import {
   BadRequestException,
   InternalServerErrorException,
 } from '@nestjs/common';
+import { plainToInstance } from 'class-transformer';
 import { Result } from '@common/utils/result';
+import {
+  AssetSort,
+  EAssetSortField,
+} from '@domain/asset/application/queries/asset-sort';
 import { AssetRecord } from '../../domain/asset.record';
+import { EAssetType } from '../../domain/e-asset-type';
 import { CreateAssetCommand } from '../../application/commands/create-asset.cmd';
 import { CreateAssetCommandHandler } from '../../application/command-handlers/create-asset.handler';
-import { EAssetType } from '../../domain/e-asset-type';
+import { ListAssetsQuery } from '../../application/queries/list-assets.query';
+import { SearchAssetsQuery } from '../../application/queries/search-assets.query';
+import { ListAssetsQueryHandler } from '../../application/query-handlers/list-assets.handler';
+import { SearchAssetsQueryHandler } from '../../application/query-handlers/search-assets.handler';
 import { AssetController } from './asset.controller';
-import { CreateAssetDto } from './create-asset.dto';
+import { CreateAssetDto } from './dto/create-asset.dto';
+import { ListAssetsDto } from './dto/list-assets.dto';
+import { SearchAssetsDto } from './dto/search-assets.dto';
 
 describe('AssetController', () => {
   let handle: jest.MockedFunction<CreateAssetCommandHandler['handle']>;
@@ -16,7 +27,11 @@ describe('AssetController', () => {
 
   beforeEach(() => {
     handle = jest.fn().mockResolvedValue(Result.success(createRecord()));
-    controller = new AssetController({ handle });
+    controller = new AssetController(
+      handlerStub<CreateAssetCommandHandler>(handle),
+      handlerStub<ListAssetsQueryHandler>(jest.fn()),
+      handlerStub<SearchAssetsQueryHandler>(jest.fn()),
+    );
   });
 
   it('parses the price from a decimal string and returns it as a string', async () => {
@@ -72,6 +87,128 @@ describe('AssetController', () => {
     );
   });
 });
+
+describe('AssetController list and search', () => {
+  let list: jest.MockedFunction<ListAssetsQueryHandler['handle']>;
+  let search: jest.MockedFunction<SearchAssetsQueryHandler['handle']>;
+  let controller: AssetController;
+
+  beforeEach(() => {
+    list = jest.fn().mockResolvedValue(Result.success([createRecord()]));
+    search = jest.fn().mockResolvedValue(Result.success([createRecord()]));
+    controller = new AssetController(
+      handlerStub<CreateAssetCommandHandler>(jest.fn()),
+      handlerStub<ListAssetsQueryHandler>(list),
+      handlerStub<SearchAssetsQueryHandler>(search),
+    );
+  });
+
+  describe('list', () => {
+    it('lists the first 50 assets sorted by name', async () => {
+      const response = await controller.list(listDto(), 'request-1');
+
+      expect(list).toHaveBeenCalledTimes(1);
+      const [context, query] = list.mock.calls[0] ?? [];
+      expect(context.requestId).toBe('request-1');
+      expect(query).toEqual(
+        new ListAssetsQuery(
+          undefined,
+          50,
+          0,
+          new AssetSort(EAssetSortField.Name, false),
+        ),
+      );
+      expect(response).toHaveLength(1);
+      expect(response[0]?.id).toBe('asset-1');
+      expect(response[0]?.price.minor).toBe(10000);
+      expect(JSON.stringify(response)).toContain('"price":"100"');
+    });
+
+    it('passes the type filter, the page and the sort to the query', async () => {
+      await controller.list(
+        listDto({
+          type: EAssetType.Crypto,
+          limit: 10,
+          offset: 20,
+          sort: '-price',
+        }),
+      );
+
+      expect(list.mock.calls[0]?.[1]).toEqual(
+        new ListAssetsQuery(
+          EAssetType.Crypto,
+          10,
+          20,
+          new AssetSort(EAssetSortField.Price, true),
+        ),
+      );
+    });
+
+    it('responds with 500 when the handler fails', async () => {
+      list.mockResolvedValue(Result.fail(new Error('select failed')));
+
+      await expect(controller.list(listDto())).rejects.toThrow(
+        new InternalServerErrorException('select failed'),
+      );
+    });
+  });
+
+  describe('search', () => {
+    it('searches the assets by the text', async () => {
+      const response = await controller.search(searchDto({ text: 'bit' }));
+
+      expect(search).toHaveBeenCalledTimes(1);
+      const [context, query] = search.mock.calls[0] ?? [];
+      expect(context.requestId).toEqual(expect.any(String));
+      expect(query).toEqual(
+        new SearchAssetsQuery(
+          'bit',
+          50,
+          0,
+          new AssetSort(EAssetSortField.Name, false),
+        ),
+      );
+      expect(response).toHaveLength(1);
+      expect(response[0]?.price.minor).toBe(10000);
+    });
+
+    it('passes the page and the sort to the query', async () => {
+      await controller.search(
+        searchDto({ text: 'bit', limit: 5, offset: 10, sort: '-updated_at' }),
+      );
+
+      expect(search.mock.calls[0]?.[1]).toEqual(
+        new SearchAssetsQuery(
+          'bit',
+          5,
+          10,
+          new AssetSort(EAssetSortField.UpdatedAt, true),
+        ),
+      );
+    });
+
+    it('responds with 500 when the handler fails', async () => {
+      search.mockResolvedValue(Result.fail(new Error('select failed')));
+
+      await expect(controller.search(searchDto())).rejects.toThrow(
+        new InternalServerErrorException('select failed'),
+      );
+    });
+  });
+});
+
+/** Заглушка обработчика: контроллеру от него нужен только handle. */
+function handlerStub<T>(handle: unknown): T {
+  return { handle } as unknown as T;
+}
+
+function listDto(query: Partial<ListAssetsDto> = {}): ListAssetsDto {
+  return plainToInstance(ListAssetsDto, query);
+}
+
+function searchDto(query: Partial<SearchAssetsDto> = {}): SearchAssetsDto {
+  return plainToInstance(SearchAssetsDto, { text: 'bit', ...query });
+}
 
 function createDto(overrides: Partial<CreateAssetDto> = {}): CreateAssetDto {
   return {

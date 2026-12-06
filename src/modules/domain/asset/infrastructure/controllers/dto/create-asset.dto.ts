@@ -1,5 +1,5 @@
 import { IsEnum, IsNotEmpty, IsNumber, IsString } from 'class-validator';
-import { EAssetType } from '../../domain/e-asset-type';
+import { EAssetType } from '../../../domain/e-asset-type';
 
 export class CreateAssetDto {
   @IsString()
