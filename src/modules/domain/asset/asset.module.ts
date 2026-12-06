@@ -11,6 +11,7 @@ import {
   IAssetPriceUpdatedEventHandler,
 } from './application/event-handlers/asset-price-updated.handler.provider';
 import { AssetController } from './infrastructure/controllers/asset.controller';
+import { AssetPriceUpdatedListener } from './infrastructure/events/asset-price-updated.listener';
 import { AssetRepository } from './infrastructure/repositories/asset.repository';
 import { IAssetRepository } from './infrastructure/repositories/asset.repository.interface';
 import { assetRepositoryProvider } from './infrastructure/repositories/asset.repository.provider';
@@ -25,6 +26,7 @@ import { assetRepositoryProvider } from './infrastructure/repositories/asset.rep
     createAssetCommandHandlerProvider,
     AssetPriceUpdatedEventHandler,
     assetPriceUpdatedEventHandlerProvider,
+    AssetPriceUpdatedListener,
   ],
   exports: [
     IAssetRepository,

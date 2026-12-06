@@ -1,5 +1,6 @@
 import { Module, ValidationPipe } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { EventEmitterModule } from '@nestjs/event-emitter';
 import { EnvConfig } from '@infrastructure/config/config';
 import { APP_PIPE } from '@nestjs/core';
 import { DatabaseModule } from '@infrastructure/database/database.module';
@@ -11,6 +12,7 @@ import { SchedulerModule } from './application/scheduler/scheduler.module';
 @Module({
   imports: [
     ConfigModule.forRoot(EnvConfig),
+    EventEmitterModule.forRoot(),
     DatabaseModule.forRoot(),
     BybitModule,
     SchedulerModule,
