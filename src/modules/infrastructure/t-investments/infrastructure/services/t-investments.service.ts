@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import Decimal from 'decimal.js';
 import { IContext } from '@common/context/context.interface';
 import { AppError } from '@common/errors/app.error';
@@ -19,12 +20,6 @@ import {
   T_INVEST_REST_API,
   type TInvestRestApi,
 } from './t-investments.rest-client';
-
-/**
- * Таймаут одного запроса. REST-клиент не принимает таймаут, поэтому ожидание
- * ограничивается снаружи: сам запрос при этом не прерывается.
- */
-const REQUEST_TIMEOUT_MS = 10_000;
 
 const NANO = 1_000_000_000;
 
@@ -51,10 +46,21 @@ const INSTRUMENT_TYPES: readonly TInvestInstrumentType[] = [
 export class TInvestmentsService implements OnModuleInit, ITInvestmentsService {
   private readonly logger = new Logger(TInvestmentsService.name);
 
+  /**
+   * Таймаут одного запроса в миллисекундах, TINVEST_TIMEOUT_MS. REST-клиент не
+   * принимает таймаут, поэтому ожидание ограничивается снаружи: сам запрос при
+   * этом не прерывается.
+   */
+  private readonly requestTimeoutMs: number;
+
   constructor(
     @Inject(T_INVEST_REST_API)
     private readonly rest: TInvestRestApi,
-  ) {}
+    configService: ConfigService,
+  ) {
+    this.requestTimeoutMs =
+      configService.getOrThrow<number>('tinvest.timeoutMs');
+  }
 
   /** Проверяет токен одним дешёвым запросом: с неверным токеном приложение не стартует. */
   public async onModuleInit(): Promise<void> {
@@ -183,7 +189,7 @@ export class TInvestmentsService implements OnModuleInit, ITInvestmentsService {
     }
   }
 
-  /** Ждёт ответ не дольше REQUEST_TIMEOUT_MS и приводит сбой к TInvestmentsError. */
+  /** Ждёт ответ не дольше requestTimeoutMs и приводит сбой к TInvestmentsError. */
   private async call<T>(
     subject: string,
     request: () => Promise<T>,
@@ -194,11 +200,11 @@ export class TInvestmentsService implements OnModuleInit, ITInvestmentsService {
         () =>
           reject(
             new TInvestmentsError(
-              `Failed to ${subject}: no response within ${REQUEST_TIMEOUT_MS} ms`,
+              `Failed to ${subject}: no response within ${this.requestTimeoutMs} ms`,
               { retriable: true },
             ),
           ),
-        REQUEST_TIMEOUT_MS,
+        this.requestTimeoutMs,
       );
     });
 

@@ -56,6 +56,15 @@ describe('BybitService', () => {
     );
   });
 
+  it('takes the request timeout from config', () => {
+    new BybitService(createConfig({ timeoutMs: 5000 }));
+
+    expect(RestClient).toHaveBeenCalledWith(
+      expect.objectContaining({ key: 'api-key' }),
+      { timeout: 5000 },
+    );
+  });
+
   it('checks the api key on module init', async () => {
     getQueryApiKey.mockResolvedValue({ retCode: 0, retMsg: 'OK' });
     const service = new BybitService(createConfig());
@@ -424,12 +433,13 @@ function createContext(): IContext {
 }
 
 function createConfig(
-  overrides: Partial<{ testnet: boolean }> = {},
+  overrides: Partial<{ testnet: boolean; timeoutMs: number }> = {},
 ): ConfigService {
   const values: Record<string, unknown> = {
     'bybit.apiKey': 'api-key',
     'bybit.apiSecret': 'api-secret',
     'bybit.testnet': overrides.testnet,
+    'bybit.timeoutMs': overrides.timeoutMs ?? 10_000,
   };
 
   return {

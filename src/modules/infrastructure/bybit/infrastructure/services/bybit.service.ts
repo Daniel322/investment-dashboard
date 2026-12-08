@@ -12,8 +12,6 @@ import {
 } from '../../application/bybit.service.interface';
 
 const BALANCE_CURRENCY = 'USD';
-/** Таймаут одного HTTP-запроса. В bybit-api по умолчанию 5 минут. */
-const REQUEST_TIMEOUT_MS = 10_000;
 const HTTP_OK = 200;
 /** Коды Bybit из тела ответа, при которых сбой обычно проходит сам. */
 const RETRIABLE_CODES = new Set([10000, 10006, 10016]);
@@ -39,7 +37,8 @@ export class BybitService implements OnModuleInit, IBybitService {
         secret: configService.getOrThrow<string>('bybit.apiSecret'),
         testnet: configService.get<boolean>('bybit.testnet', false),
       },
-      { timeout: REQUEST_TIMEOUT_MS },
+      // В bybit-api таймаут по умолчанию 5 минут, поэтому он задаётся явно.
+      { timeout: configService.getOrThrow<number>('bybit.timeoutMs') },
     );
   }
 

@@ -1,9 +1,15 @@
 import { Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { IContext } from '@common/context/context.interface';
 import { Result } from '@common/utils/result';
 import { TInvestmentsError } from './t-investments.error';
 import { TInvestRestApi } from './t-investments.rest-client';
 import { TInvestmentsService } from './t-investments.service';
+
+// Пакет @nestjs/config собран как ESM и не загружается в Jest.
+jest.mock('@nestjs/config', () => ({
+  ConfigService: class {},
+}));
 
 describe('TInvestmentsService', () => {
   const context = createContext();
@@ -22,6 +28,7 @@ describe('TInvestmentsService', () => {
     TInvestRestApi['marketDataServiceGetClosePrices']
   >;
   let getInfo: jest.MockedFunction<TInvestRestApi['usersServiceGetInfo']>;
+  let rest: TInvestRestApi;
   let service: TInvestmentsService;
 
   beforeEach(() => {
@@ -31,13 +38,14 @@ describe('TInvestmentsService', () => {
     getLastPrices = jest.fn();
     getClosePrices = jest.fn();
     getInfo = jest.fn();
-    service = new TInvestmentsService({
+    rest = {
       instrumentsServiceFindInstrument: findInstruments,
       instrumentsServiceGetInstrumentBy: getInstrument,
       marketDataServiceGetLastPrices: getLastPrices,
       marketDataServiceGetClosePrices: getClosePrices,
       usersServiceGetInfo: getInfo,
-    });
+    };
+    service = new TInvestmentsService(rest, createConfig());
   });
 
   afterEach(() => {
@@ -396,8 +404,47 @@ describe('TInvestmentsService', () => {
         retriable: true,
       });
     });
+
+    it('takes the timeout from config', async () => {
+      jest.useFakeTimers();
+      const configured = new TInvestmentsService(
+        rest,
+        createConfig({ timeoutMs: 5000 }),
+      );
+      findInstruments.mockReturnValue(new Promise(() => undefined));
+
+      let settled = false;
+      const pending = configured
+        .findInstruments(context, 'SBER')
+        .then((outcome) => {
+          settled = true;
+          return outcome;
+        });
+      await jest.advanceTimersByTimeAsync(4_999);
+      expect(settled).toBe(false);
+
+      await jest.advanceTimersByTimeAsync(1);
+      const result = await pending;
+      expect(result.exception).toMatchObject({
+        message: 'Failed to find instruments: no response within 5000 ms',
+        retriable: true,
+      });
+    });
   });
 });
+
+function createConfig(
+  overrides: Partial<{ timeoutMs: number }> = {},
+): ConfigService {
+  const values: Record<string, unknown> = {
+    'tinvest.timeoutMs': overrides.timeoutMs ?? 10_000,
+  };
+
+  return {
+    getOrThrow: (key: string) => values[key],
+    get: (key: string, defaultValue?: unknown) => values[key] ?? defaultValue,
+  } as unknown as ConfigService;
+}
 
 function createContext(): IContext {
   return {
