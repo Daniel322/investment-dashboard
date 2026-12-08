@@ -5,6 +5,7 @@ import { EnvConfig } from '@infrastructure/config/config';
 import { APP_PIPE } from '@nestjs/core';
 import { DatabaseModule } from '@infrastructure/database/database.module';
 import { BybitModule } from '@infrastructure/bybit/bybit.module';
+import { TInvestmentsModule } from '@infrastructure/t-investments/t-investments.module';
 import { AssetModule } from '@domain/asset/asset.module';
 import { EventModule } from './domain/event/event.module';
 import { SchedulerModule } from './application/scheduler/scheduler.module';
@@ -15,6 +16,7 @@ import { SchedulerModule } from './application/scheduler/scheduler.module';
     EventEmitterModule.forRoot(),
     DatabaseModule.forRoot(),
     BybitModule,
+    TInvestmentsModule,
     SchedulerModule,
     AssetModule,
     EventModule,

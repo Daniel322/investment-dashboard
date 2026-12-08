@@ -1,0 +1,343 @@
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import Decimal from 'decimal.js';
+import { IContext } from '@common/context/context.interface';
+import { AppError } from '@common/errors/app.error';
+import { Result } from '@common/utils/result';
+import { Retry } from '@common/utils/retry';
+import { Price } from '@common/value-objects/price';
+import { Slug } from '@common/value-objects/slug';
+import { IAssetPriceAdapter } from '@application/investment-providers/application/asset-price.adapter.interface';
+import { AssetRecord } from '@domain/asset/domain/asset.record';
+import { EAssetType } from '@domain/asset/domain/e-asset-type';
+import {
+  ITInvestmentsService,
+  TInvestInstrumentType,
+  TInvestmentsInstrument,
+  TInvestmentsInstrumentShort,
+  TInvestmentsPrice,
+} from '../../application/t-investments.service.interface';
+
+/** Повторяет только то, что сама ошибка пометила как повторяемой. */
+const RETRY = new Retry({ attempts: 3, delayMs: 1_000 });
+
+/** Где ищется инструмент: типы инструментов и режимы торгов основной площадки. */
+type Market = {
+  types: readonly TInvestInstrumentType[];
+  /** Режимы торгов в порядке приоритета. */
+  classes: readonly string[];
+};
+
+const MARKETS: Partial<Record<EAssetType, Market>> = {
+  [EAssetType.Stock]: {
+    types: ['INSTRUMENT_TYPE_SHARE', 'INSTRUMENT_TYPE_ETF'],
+    classes: ['TQBR', 'TQTF', 'SPBXM'],
+  },
+  // Золото торгуется на валютном рынке Мосбиржи как пара к рублю.
+  [EAssetType.Gold]: {
+    types: ['INSTRUMENT_TYPE_CURRENCY'],
+    classes: ['CETS'],
+  },
+};
+
+const DOLLAR_MARKET: Market = {
+  types: ['INSTRUMENT_TYPE_CURRENCY'],
+  classes: ['CETS'],
+};
+
+/**
+ * Золото на валютном рынке Мосбиржи: пара к рублю. Слаг ассета типа Gold не
+ * используется — инструмент всегда этот.
+ */
+export const T_INVESTMENTS_GOLD_TICKER = 'GLDRUB_TOM';
+
+/** Тикер курса доллара: на него делятся рублёвые цены. */
+const USD_TICKER = 'USD000UTSTOM';
+
+/**
+ * Нечёткий поиск — запасной путь для бумаг вне основных площадок. По тикеру
+ * короче трёх символов он отвечает 8–30 секунд и возвращает тысячи
+ * инструментов, поэтому такие тикеры считаются ненайденными сразу.
+ */
+const MIN_FUZZY_TICKER_LENGTH = 3;
+
+/** Режимы торгов основных площадок; у основного режима приоритет. */
+const CLASS_PRIORITY: readonly string[] = ['TQBR', 'TQTF', 'SPBXM', 'CETS'];
+
+/** С классического FIGI начинается идентификатор основного инструмента бумаги. */
+const PRIMARY_FIGI_PREFIX = 'BBG';
+
+const USD = 'USD';
+const RUB = 'RUB';
+
+/**
+ * Цена ассета с рынка Т-Инвестиций.
+ *
+ * Инструмент ищется по тикеру: слаг ассета в любом регистре, а для золота —
+ * пара к рублю. Сначала тикер ищется на основной площадке, где он задаёт
+ * единственный инструмент; если его там нет — остаётся нечёткий поиск. Найденный
+ * инструмент запоминается до перезапуска. Цена приводится к USD: инструменты в
+ * долларах берутся как есть, рублёвые делятся на курс доллара из того же API.
+ * Если последней цены нет — берётся цена закрытия последней сессии.
+ */
+@Injectable()
+export class TInvestmentsAssetPriceAdapter implements IAssetPriceAdapter {
+  public readonly assetTypes = [EAssetType.Stock, EAssetType.Gold];
+
+  private readonly logger = new Logger(TInvestmentsAssetPriceAdapter.name);
+
+  private readonly instruments = new Map<string, TInvestmentsInstrument>();
+
+  constructor(
+    @Inject(ITInvestmentsService)
+    private readonly service: ITInvestmentsService,
+  ) {}
+
+  public async getPrice(
+    context: IContext,
+    asset: AssetRecord,
+  ): Promise<Result<Price, Error>> {
+    context.startSection('t-investments-asset-price.adapter.get-price');
+    try {
+      const market = MARKETS[asset.type];
+      if (market === undefined) {
+        return Result.fail(
+          new AppError(
+            `Price of asset type "${asset.type}" is not served by T-Investments`,
+          ),
+        );
+      }
+
+      const ticker = this.tickerOf(asset);
+      if (ticker.isExceptional()) {
+        return Result.fail(ticker.exception);
+      }
+
+      const instrument = await this.resolve(context, ticker.value, market);
+      if (instrument.isExceptional()) {
+        return Result.fail(instrument.exception);
+      }
+
+      // Валюту проверяем до запроса цены: если конвертировать её нечем, цена не нужна.
+      const { currency, ticker: name } = instrument.value;
+      const code = currency.toUpperCase();
+      if (code !== USD && code !== RUB) {
+        return Result.fail(
+          new AppError(`Currency ${currency} of ${name} is not supported`),
+        );
+      }
+
+      const quote = await this.quote(context, instrument.value);
+      if (quote.isExceptional()) {
+        return Result.fail(quote.exception);
+      }
+
+      return await this.toUsd(context, code === USD, quote.value);
+    } finally {
+      context.endSection('t-investments-asset-price.adapter.get-price');
+    }
+  }
+
+  /** Тикер, по которому ищется инструмент: слаг ассета, а для золота — пара к рублю. */
+  private tickerOf(asset: AssetRecord): Result<string, Error> {
+    if (asset.type === EAssetType.Gold) {
+      return Result.success(T_INVESTMENTS_GOLD_TICKER);
+    }
+
+    const slug = Slug.create(asset.slug);
+    return slug.isExceptional()
+      ? Result.fail(slug.exception)
+      : Result.success(slug.value.toString().toUpperCase());
+  }
+
+  /** Находит основной инструмент тикера на рынке. */
+  private async resolve(
+    context: IContext,
+    ticker: string,
+    market: Market,
+  ): Promise<Result<TInvestmentsInstrument, Error>> {
+    const key = `${market.types.join('|')}:${ticker}`;
+    const cached = this.instruments.get(key);
+    if (cached !== undefined) {
+      return Result.success(cached);
+    }
+
+    // Тикер на основной площадке задаёт единственный инструмент — без выбора из похожих.
+    for (const classCode of market.classes) {
+      const found = await RETRY.run(() =>
+        this.service.findInstrument(context, ticker, classCode),
+      );
+      if (found.isExceptional()) {
+        return Result.fail(found.exception);
+      }
+
+      const instrument = found.value;
+      if (instrument !== undefined && market.types.includes(instrument.type)) {
+        this.instruments.set(key, instrument);
+        return Result.success(instrument);
+      }
+    }
+
+    if (ticker.length < MIN_FUZZY_TICKER_LENGTH) {
+      return Result.fail(
+        new AppError(
+          `Instrument ${ticker} is not found on ${market.classes.join(', ')}`,
+        ),
+      );
+    }
+
+    return await this.resolveBySearch(context, ticker, market, key);
+  }
+
+  /** Запасной путь для бумаг вне основных площадок: нечёткий поиск и выбор основного инструмента. */
+  private async resolveBySearch(
+    context: IContext,
+    ticker: string,
+    market: Market,
+    key: string,
+  ): Promise<Result<TInvestmentsInstrument, Error>> {
+    const found = await RETRY.run(() =>
+      this.service.findInstruments(context, ticker),
+    );
+    if (found.isExceptional()) {
+      return Result.fail(found.exception);
+    }
+
+    const candidates = found.value.filter(
+      (item) =>
+        item.ticker.toUpperCase() === ticker &&
+        market.types.includes(item.type),
+    );
+    const match = selectInstrument(candidates);
+    if (match === undefined) {
+      return Result.fail(new AppError(`Instrument ${ticker} is not found`));
+    }
+    if (candidates.length > 1) {
+      const others = candidates
+        .filter((item) => item !== match)
+        .map(describe)
+        .join(', ');
+      this.logger.warn(
+        `${candidates.length} instruments match ${ticker}; taking ${match.classCode} (${match.figi}), others: ${others}`,
+      );
+    }
+
+    const instrument = await RETRY.run(() =>
+      this.service.getInstrument(context, match.figi),
+    );
+    if (instrument.isExceptional()) {
+      return Result.fail(instrument.exception);
+    }
+
+    this.instruments.set(key, instrument.value);
+    return instrument;
+  }
+
+  /** Последняя цена инструмента, а если сделок давно не было — цена закрытия. */
+  private async quote(
+    context: IContext,
+    instrument: TInvestmentsInstrument,
+  ): Promise<Result<TInvestmentsPrice, Error>> {
+    const last = await RETRY.run(() =>
+      this.service.getLastPrices(context, [instrument.figi]),
+    );
+    if (last.isExceptional()) {
+      return Result.fail(last.exception);
+    }
+    const latest = last.value.find((item) => item.figi === instrument.figi);
+    if (latest !== undefined) {
+      return Result.success(latest);
+    }
+
+    const close = await RETRY.run(() =>
+      this.service.getClosePrices(context, [instrument.figi]),
+    );
+    if (close.isExceptional()) {
+      return Result.fail(close.exception);
+    }
+    const closed = close.value.find((item) => item.figi === instrument.figi);
+    return closed === undefined
+      ? Result.fail(new AppError(`No price for ${instrument.ticker}`))
+      : Result.success(closed);
+  }
+
+  private async toUsd(
+    context: IContext,
+    inDollars: boolean,
+    quote: TInvestmentsPrice,
+  ): Promise<Result<Price, Error>> {
+    const price = new Decimal(quote.price);
+    if (inDollars) {
+      return toPrice(price);
+    }
+
+    // Пересчёт округляется до центов: в таком виде цена и хранится.
+    const rate = await this.usdRate(context);
+    return rate.isExceptional()
+      ? Result.fail(rate.exception)
+      : toPrice(
+          price.div(rate.value).toDecimalPlaces(2, Decimal.ROUND_HALF_UP),
+        );
+  }
+
+  private async usdRate(context: IContext): Promise<Result<Decimal, Error>> {
+    const dollar = await this.resolve(context, USD_TICKER, DOLLAR_MARKET);
+    if (dollar.isExceptional()) {
+      return Result.fail(dollar.exception);
+    }
+
+    const quote = await this.quote(context, dollar.value);
+    if (quote.isExceptional()) {
+      return Result.fail(quote.exception);
+    }
+
+    const rate = new Decimal(quote.value.price);
+    return rate.isZero()
+      ? Result.fail(new AppError('USD rate is zero'))
+      : Result.success(rate);
+  }
+}
+
+/**
+ * Выбирает основной инструмент бумаги.
+ *
+ * Нечёткий поиск находит несколько инструментов одной бумаги — по одному на
+ * режим торгов, — и все они дают одну и ту же цену с точностью до валюты.
+ * Основным считается доступный для торгов через API, на основной площадке, с
+ * классическим FIGI.
+ */
+function selectInstrument(
+  candidates: readonly TInvestmentsInstrumentShort[],
+): TInvestmentsInstrumentShort | undefined {
+  let best: TInvestmentsInstrumentShort | undefined;
+  let bestRank = '';
+
+  for (const candidate of candidates) {
+    const rank = rankOf(candidate);
+    if (best === undefined || rank < bestRank) {
+      best = candidate;
+      bestRank = rank;
+    }
+  }
+
+  return best;
+}
+
+/** Меньше ранг — основной инструмент. */
+function rankOf(instrument: TInvestmentsInstrumentShort): string {
+  const classIndex = CLASS_PRIORITY.indexOf(instrument.classCode);
+  return [
+    instrument.tradable ? 0 : 1,
+    classIndex === -1 ? CLASS_PRIORITY.length : classIndex,
+    instrument.figi.startsWith(PRIMARY_FIGI_PREFIX) ? 0 : 1,
+    instrument.classCode,
+    instrument.figi,
+  ].join(':');
+}
+
+function toPrice(value: Decimal): Result<Price, Error> {
+  return Price.fromDecimal(value.toFixed());
+}
+
+function describe(instrument: TInvestmentsInstrumentShort): string {
+  return `${instrument.ticker} (${instrument.figi}, ${instrument.classCode}, ${instrument.name})`;
+}

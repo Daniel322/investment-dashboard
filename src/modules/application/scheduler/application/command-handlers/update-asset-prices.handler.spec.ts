@@ -3,8 +3,8 @@ import { IContext } from '@common/context/context.interface';
 import { AppError } from '@common/errors/app.error';
 import { Price } from '@common/value-objects/price';
 import { Result } from '@common/utils/result';
-import { BybitError } from '@infrastructure/bybit/application/bybit.error';
-import { IBybitService } from '@infrastructure/bybit/application/bybit.service.interface';
+import type { IAssetPriceAdapter } from '@application/investment-providers/application/asset-price.adapter.interface';
+import { AssetPriceAdapters } from '@application/investment-providers/application/asset-price-adapters';
 import { DatabaseError } from '@infrastructure/database/database.error';
 import { AssetPriceUpdatedEvent } from '@domain/asset/application/events/asset-price-updated.event';
 import { AssetRecord } from '@domain/asset/domain/asset.record';
@@ -29,7 +29,7 @@ describe('UpdateAssetPricesCommandHandler', () => {
   });
 
   let findByType: jest.MockedFunction<IAssetRepository['findByType']>;
-  let getPrice: jest.MockedFunction<IBybitService['getPrice']>;
+  let getPrice: jest.MockedFunction<IAssetPriceAdapter['getPrice']>;
   let publish: jest.MockedFunction<IEventPublisher['publish']>;
   let warn: jest.SpyInstance;
   let handler: UpdateAssetPricesCommandHandler;
@@ -43,11 +43,11 @@ describe('UpdateAssetPricesCommandHandler', () => {
       .mockResolvedValue(Result.success([bitcoin, ethereum]));
     getPrice = jest
       .fn()
-      .mockImplementation((_context: IContext, symbol) =>
+      .mockImplementation((_context: IContext, asset: AssetRecord) =>
         Promise.resolve(
-          symbol === 'BTCUSDT'
-            ? Result.success(Price.fromMinor(9754321))
-            : Result.success(Price.fromMinor(250000)),
+          Result.success(
+            Price.fromMinor(asset.slug === 'btc' ? 9754321 : 250000),
+          ),
         ),
       );
     publish = jest
@@ -70,7 +70,7 @@ describe('UpdateAssetPricesCommandHandler', () => {
         list: jest.fn(),
         search: jest.fn(),
       },
-      { getPrice, getBalance: jest.fn() },
+      priceAdapters(getPrice),
       { publish },
     );
   });
@@ -80,11 +80,14 @@ describe('UpdateAssetPricesCommandHandler', () => {
     jest.restoreAllMocks();
   });
 
-  it('fetches every crypto asset price by ticker and stores one event per asset', async () => {
+  it('asks the price adapter for every crypto asset and stores one event per asset', async () => {
     const result = await handler.handle(context, command);
 
     expect(findByType).toHaveBeenCalledWith(context, EAssetType.Crypto);
-    expect(symbolsRequested(getPrice)).toEqual(['BTCUSDT', 'ETHUSDT']);
+    expect(getPrice.mock.calls.map(([, asset]) => asset.slug)).toEqual([
+      'btc',
+      'eth',
+    ]);
     expect(publishedEvents(publish).map((event) => event.toRecord())).toEqual([
       {
         id: undefined,
@@ -116,9 +119,9 @@ describe('UpdateAssetPricesCommandHandler', () => {
     const error = new Error('Ticker ETHUSDT not found on Bybit');
     const solana = createRecord({ id: 'asset-3', name: 'Solana', slug: 'sol' });
     findByType.mockResolvedValue(Result.success([bitcoin, ethereum, solana]));
-    getPrice.mockImplementation((_context: IContext, symbol) =>
+    getPrice.mockImplementation((_context: IContext, asset: AssetRecord) =>
       Promise.resolve(
-        symbol === 'ETHUSDT'
+        asset.slug === 'eth'
           ? Result.fail(error)
           : Result.success(Price.fromMinor(100)),
       ),
@@ -126,33 +129,16 @@ describe('UpdateAssetPricesCommandHandler', () => {
 
     const result = await handler.handle(context, command);
 
-    expect(symbolsRequested(getPrice)).toEqual([
-      'BTCUSDT',
-      'ETHUSDT',
-      'SOLUSDT',
+    expect(getPrice.mock.calls.map(([, asset]) => asset.slug)).toEqual([
+      'btc',
+      'eth',
+      'sol',
     ]);
     expect(publishedIds(result.value)).toEqual(['asset-1', 'asset-3']);
     expect(result.value.failedPrices).toEqual([{ asset: ethereum, error }]);
     expect(warn).toHaveBeenCalledWith(
       `Price of Ethereum will not be updated: ${error.message}`,
     );
-  });
-
-  it('skips an asset with an invalid slug without asking Bybit', async () => {
-    const broken = createRecord({
-      id: 'asset-3',
-      name: 'Broken',
-      slug: 'broken coin',
-    });
-    findByType.mockResolvedValue(Result.success([broken]));
-
-    const result = await handler.handle(context, command);
-
-    expect(getPrice).not.toHaveBeenCalled();
-    expect(publish).not.toHaveBeenCalled();
-    expect(result.value.failedPrices).toEqual([
-      { asset: broken, error: new AppError('Invalid slug: broken coin') },
-    ]);
   });
 
   it('stores nothing when there are no crypto assets', async () => {
@@ -182,46 +168,10 @@ describe('UpdateAssetPricesCommandHandler', () => {
     ]);
   });
 
-  it('repeats the price request when Bybit fails with a retriable error', async () => {
-    getPrice.mockResolvedValueOnce(
-      Result.fail(
-        new BybitError('Failed to get BTCUSDT price from Bybit: HTTP 502', {
-          status: 502,
-          retriable: true,
-        }),
-      ),
-    );
-
-    const pending = handler.handle(context, command);
-    await jest.advanceTimersByTimeAsync(RETRY_DELAY_MS - 1);
-    expect(getPrice).toHaveBeenCalledTimes(1);
-
-    const result = await finish(pending);
-
-    expect(getPrice).toHaveBeenCalledTimes(3);
-    expect(publishedIds(result.value)).toEqual(['asset-1', 'asset-2']);
-    expect(result.value.failedPrices).toEqual([]);
-    expect(warn).not.toHaveBeenCalled();
-  });
-
-  it('does not repeat the price request when the error is not retriable', async () => {
-    const error = new BybitError('Ticker BTCUSDT not found on Bybit', {
-      status: 200,
-      retriable: false,
-    });
-    getPrice.mockResolvedValueOnce(Result.fail(error));
-
-    const result = await handler.handle(context, command);
-
-    expect(getPrice).toHaveBeenCalledTimes(2);
-    expect(result.value.failedPrices).toEqual([{ asset: bitcoin, error }]);
-    expect(publishedIds(result.value)).toEqual(['asset-2']);
-  });
-
   it('fails without touching anything when the type has no price adapter', async () => {
     const result = await handler.handle(
       context,
-      new UpdateAssetPricesCommand(EAssetType.Stock),
+      new UpdateAssetPricesCommand(EAssetType.Deposit),
     );
 
     expect(findByType).not.toHaveBeenCalled();
@@ -229,7 +179,7 @@ describe('UpdateAssetPricesCommandHandler', () => {
     expect(publish).not.toHaveBeenCalled();
     expect(result.isExceptional()).toBe(true);
     expect(result.exception).toEqual(
-      new AppError('Not implemented: price adapter for asset type "stock"'),
+      new AppError('Not implemented: price adapter for asset type "deposit"'),
     );
   });
 
@@ -321,6 +271,13 @@ describe('UpdateAssetPricesCommandHandler', () => {
   });
 });
 
+/** Фабрика с одним адаптером — криптовым, как у настоящего BybitAssetPriceAdapter. */
+function priceAdapters(getPrice: IAssetPriceAdapter['getPrice']) {
+  return new AssetPriceAdapters([
+    { assetTypes: [EAssetType.Crypto], getPrice },
+  ]);
+}
+
 function publishedIds(result: {
   published: Array<{ payload_id: string }>;
 }): string[] {
@@ -337,12 +294,6 @@ function publishedEvents(
 
     return event;
   });
-}
-
-function symbolsRequested(
-  getPrice: jest.MockedFunction<IBybitService['getPrice']>,
-): string[] {
-  return getPrice.mock.calls.map(([, symbol]) => symbol);
 }
 
 function callOrder(

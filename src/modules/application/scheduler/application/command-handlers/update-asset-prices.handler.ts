@@ -4,30 +4,20 @@ import { IContext } from '@common/context/context.interface';
 import { AppError } from '@common/errors/app.error';
 import { Result } from '@common/utils/result';
 import { Retry } from '@common/utils/retry';
-import { Price } from '@common/value-objects/price';
-import { Slug } from '@common/value-objects/slug';
-import { IBybitService } from '@infrastructure/bybit/application/bybit.service.interface';
+import type { IAssetPriceAdapter } from '@application/investment-providers/application/asset-price.adapter.interface';
+import { IAssetPriceAdapters } from '@application/investment-providers/application/asset-price-adapters.interface';
 import {
   AssetPriceUpdatedData,
   AssetPriceUpdatedEvent,
 } from '@domain/asset/application/events/asset-price-updated.event';
 import { AssetRecord } from '@domain/asset/domain/asset.record';
-import { EAssetType } from '@domain/asset/domain/e-asset-type';
 import { IAssetRepository } from '@domain/asset/infrastructure/repositories/asset.repository.interface';
 import { IEventPublisher } from '@domain/event/application/publishers/event.publisher.interface';
 import { EventRecord } from '@domain/event/domain/event.record';
 import { UpdateAssetPricesCommand } from '../commands/update-asset-prices.cmd';
 
-/** Повторяет только то, что сама ошибка пометила как повторяемое: так работают и Bybit, и база. */
+/** Повторяет только то, что сама ошибка пометила как повторяемой: так работает база. */
 const RETRY = new Retry({ attempts: 3, delayMs: 1_000 });
-
-/** Адаптер, который умеет получать цену ассета своего типа. */
-type AssetPriceAdapter = {
-  getPrice(
-    context: IContext,
-    asset: AssetRecord,
-  ): Promise<Result<Price, Error>>;
-};
 
 export type FailedAssetPrice = {
   asset: AssetRecord;
@@ -55,32 +45,23 @@ export class UpdateAssetPricesCommandHandler implements CommandHandler<
 > {
   private readonly logger = new Logger(UpdateAssetPricesCommandHandler.name);
 
-  /** Адаптеры получения цен по типу ассета. */
-  private readonly priceAdapters: ReadonlyMap<EAssetType, AssetPriceAdapter>;
-
   constructor(
     @Inject(IAssetRepository)
     private readonly assetRepository: IAssetRepository,
-    @Inject(IBybitService)
-    private readonly bybitService: IBybitService,
+    @Inject(IAssetPriceAdapters)
+    private readonly priceAdapters: IAssetPriceAdapters,
     @Inject(IEventPublisher)
     private readonly eventPublisher: IEventPublisher,
-  ) {
-    this.priceAdapters = new Map<EAssetType, AssetPriceAdapter>([
-      [
-        EAssetType.Crypto,
-        { getPrice: (context, asset) => this.fetchCryptoPrice(context, asset) },
-      ],
-    ]);
-  }
+  ) {}
 
   /**
    * Получает цену каждого ассета заданного типа и записывает по событию на цену.
    *
-   * Для типа без адаптера возвращается ошибка, ничего не вызывается. Дальше оба
-   * шага best-effort: сбой по одному ассету или событию попадает в результат, а
-   * остальные всё равно обрабатываются. События записываются по одному, поэтому
-   * записанное до сбоя остаётся в хранилище.
+   * Адаптер цены выбирается по типу ассета. Для типа без адаптера возвращается
+   * ошибка, ничего не вызывается. Дальше оба шага best-effort: сбой по одному
+   * ассету или событию попадает в результат, а остальные всё равно
+   * обрабатываются. События записываются по одному, поэтому записанное до сбоя
+   * остаётся в хранилище.
    */
   public async handle(
     context: IContext,
@@ -88,7 +69,7 @@ export class UpdateAssetPricesCommandHandler implements CommandHandler<
   ): Promise<Result<UpdateAssetPricesResult, Error>> {
     context.startSection(`update-asset-prices.handler.handle.${command.type}`);
     try {
-      const priceAdapter = this.priceAdapters.get(command.type);
+      const priceAdapter = this.priceAdapters.forType(command.type);
       if (priceAdapter === undefined) {
         return Result.fail(
           new AppError(
@@ -153,7 +134,7 @@ export class UpdateAssetPricesCommandHandler implements CommandHandler<
   private async fetchPrice(
     context: IContext,
     asset: AssetRecord,
-    priceAdapter: AssetPriceAdapter,
+    priceAdapter: IAssetPriceAdapter,
   ): Promise<Result<AssetPriceUpdatedEvent, Error>> {
     const price = await priceAdapter.getPrice(context, asset);
     if (price.isExceptional()) {
@@ -161,21 +142,6 @@ export class UpdateAssetPricesCommandHandler implements CommandHandler<
     }
 
     return Result.success(new AssetPriceUpdatedEvent(asset.id, price.value));
-  }
-
-  /** Криптоассет ценится в USDT-паре на Bybit, поэтому слаг — это базовая монета. */
-  private fetchCryptoPrice(
-    context: IContext,
-    asset: AssetRecord,
-  ): Promise<Result<Price, Error>> {
-    const slug = Slug.create(asset.slug);
-    if (slug.isExceptional()) {
-      return Promise.resolve(Result.fail(slug.exception));
-    }
-
-    return RETRY.run(() =>
-      this.bybitService.getPrice(context, slug.value.toTicker()),
-    );
   }
 
   private publish(

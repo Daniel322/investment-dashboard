@@ -1,0 +1,127 @@
+import type { Server } from 'node:http';
+import { INestApplication, Logger, ValidationPipe } from '@nestjs/common';
+import { APP_PIPE } from '@nestjs/core';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { Price } from '@common/value-objects/price';
+import { Result } from '@common/utils/result';
+import { EAssetType } from '@domain/asset/domain/e-asset-type';
+import {
+  ITInvestmentsService,
+  TInvestmentsInstrumentShort,
+} from '../../application/t-investments.service.interface';
+import { TInvestmentsAssetPriceAdapter } from '../adapters/t-investments-asset-price.adapter';
+import { ITInvestmentsAssetPriceAdapter } from '../adapters/t-investments-asset-price.adapter.provider';
+import { TInvestmentsController } from './t-investments.controller';
+
+describe('TInvestmentsController over HTTP', () => {
+  const sber: TInvestmentsInstrumentShort = {
+    figi: 'BBG004730N88',
+    ticker: 'SBER',
+    name: 'Сбербанк',
+    type: 'INSTRUMENT_TYPE_SHARE',
+    classCode: 'TQBR',
+    tradable: true,
+  };
+
+  let findInstruments: jest.MockedFunction<
+    ITInvestmentsService['findInstruments']
+  >;
+  let getPrice: jest.MockedFunction<TInvestmentsAssetPriceAdapter['getPrice']>;
+  let app: INestApplication<Server>;
+
+  beforeEach(async () => {
+    findInstruments = jest.fn().mockResolvedValue(Result.success([sber]));
+    getPrice = jest
+      .fn()
+      .mockResolvedValue(Result.success(Price.fromMinor(357)));
+    jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const moduleRef = await Test.createTestingModule({
+      controllers: [TInvestmentsController],
+      providers: [
+        // Та же регистрация пайпа, что в AppModule.
+        {
+          provide: APP_PIPE,
+          useValue: new ValidationPipe({ transform: true }),
+        },
+        { provide: ITInvestmentsService, useValue: { findInstruments } },
+        { provide: ITInvestmentsAssetPriceAdapter, useValue: { getPrice } },
+      ],
+    }).compile();
+    app = moduleRef.createNestApplication();
+    await app.init();
+  });
+
+  afterEach(async () => {
+    await app.close();
+    jest.restoreAllMocks();
+  });
+
+  describe('GET /api/v1/mod/t-investments/instruments/:query', () => {
+    it('responds with the found instruments', async () => {
+      await request(app.getHttpServer())
+        .get('/api/v1/mod/t-investments/instruments/sber')
+        .set('x-request-id', 'request-1')
+        .expect(200)
+        .expect({ instruments: [sber] });
+
+      expect(findInstruments).toHaveBeenCalledTimes(1);
+      expect(findInstruments.mock.calls[0]?.[0].requestId).toBe('request-1');
+      expect(findInstruments.mock.calls[0]?.[1]).toBe('sber');
+    });
+
+    it('responds with 500 when the search fails', async () => {
+      findInstruments.mockResolvedValue(
+        Result.fail(new Error('Failed to find instruments: access denied')),
+      );
+
+      await request(app.getHttpServer())
+        .get('/api/v1/mod/t-investments/instruments/sber')
+        .expect(500);
+    });
+  });
+
+  describe('GET /api/v1/mod/t-investments/prices/:ticker', () => {
+    it('passes the ticker and the default type to the adapter', async () => {
+      await request(app.getHttpServer())
+        .get('/api/v1/mod/t-investments/prices/sber')
+        .expect(200)
+        .expect({ ticker: 'SBER', type: 'stock', price: '3.57' });
+
+      expect(getPrice).toHaveBeenCalledTimes(1);
+      const [context, asset] = getPrice.mock.calls[0] ?? [];
+      expect(context.requestId).toEqual(expect.any(String));
+      expect(asset).toMatchObject({ slug: 'sber', type: EAssetType.Stock });
+    });
+
+    it('passes the requested type', async () => {
+      await request(app.getHttpServer())
+        .get('/api/v1/mod/t-investments/prices/gldrub?type=gold')
+        .expect(200)
+        .expect({ ticker: 'GLDRUB_TOM', type: 'gold', price: '3.57' });
+
+      expect(getPrice.mock.calls[0]?.[1]).toMatchObject({
+        slug: 'gldrub',
+        type: EAssetType.Gold,
+      });
+    });
+
+    it('rejects a type the adapter does not serve with 400', async () => {
+      await request(app.getHttpServer())
+        .get('/api/v1/mod/t-investments/prices/btc?type=crypto')
+        .expect(400);
+
+      expect(getPrice).not.toHaveBeenCalled();
+    });
+
+    it('responds with 500 when the price cannot be fetched', async () => {
+      getPrice.mockResolvedValue(
+        Result.fail(new Error('Instrument SBER is not found')),
+      );
+
+      await request(app.getHttpServer())
+        .get('/api/v1/mod/t-investments/prices/sber')
+        .expect(500);
+    });
+  });
+});

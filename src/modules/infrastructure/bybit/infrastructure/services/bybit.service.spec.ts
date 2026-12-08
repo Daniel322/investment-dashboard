@@ -2,7 +2,7 @@ import { ConfigService } from '@nestjs/config';
 import { AssetOverviewAccountItemV5, RestClientV5 } from 'bybit-api';
 import { IContext } from '@common/context/context.interface';
 import { Result } from '@common/utils/result';
-import { BybitError } from '../../application/bybit.error';
+import { BybitError } from './bybit.error';
 import { BybitService } from './bybit.service';
 
 jest.mock('@nestjs/config', () => ({

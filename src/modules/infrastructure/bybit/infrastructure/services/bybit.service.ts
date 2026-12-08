@@ -4,7 +4,7 @@ import { AssetOverviewAccountItemV5, RestClientV5 } from 'bybit-api';
 import { IContext } from '@common/context/context.interface';
 import { Price } from '@common/value-objects/price';
 import { Result } from '@common/utils/result';
-import { BybitError } from '../../application/bybit.error';
+import { BybitError } from './bybit.error';
 import {
   BybitAccountBalance,
   BybitBalance,

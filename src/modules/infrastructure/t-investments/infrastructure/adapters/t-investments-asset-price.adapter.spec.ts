@@ -1,0 +1,529 @@
+import { Logger } from '@nestjs/common';
+import { IContext } from '@common/context/context.interface';
+import { AppError } from '@common/errors/app.error';
+import { Result } from '@common/utils/result';
+import { AssetRecord } from '@domain/asset/domain/asset.record';
+import { EAssetType } from '@domain/asset/domain/e-asset-type';
+import {
+  ITInvestmentsService,
+  TInvestmentsInstrument,
+  TInvestmentsInstrumentShort,
+} from '../../application/t-investments.service.interface';
+import { TInvestmentsError } from '../services/t-investments.error';
+import { TInvestmentsAssetPriceAdapter } from './t-investments-asset-price.adapter';
+
+describe('TInvestmentsAssetPriceAdapter', () => {
+  const context = createContext();
+  const now = new Date('2024-06-01T10:00:00.000Z');
+  const RETRY_DELAY_MS = 1_000;
+
+  // Идентификаторы и режимы торгов настоящие: взяты из ответов T-Invest API.
+  const SBER: TInvestmentsInstrument = {
+    figi: 'BBG004730N88',
+    ticker: 'SBER',
+    name: 'Сбербанк',
+    type: 'INSTRUMENT_TYPE_SHARE',
+    classCode: 'TQBR',
+    tradable: true,
+    currency: 'rub',
+    exchange: 'MOEX',
+  };
+  const APPLE: TInvestmentsInstrument = {
+    figi: 'BBG000B9XRY4',
+    ticker: 'AAPL',
+    name: 'Apple',
+    type: 'INSTRUMENT_TYPE_SHARE',
+    classCode: 'SPBXM',
+    tradable: true,
+    currency: 'usd',
+    exchange: 'SPBXM',
+  };
+  const GOLD: TInvestmentsInstrument = {
+    figi: 'BBG000VJ5YR4',
+    ticker: 'GLDRUB_TOM',
+    name: 'Золото',
+    type: 'INSTRUMENT_TYPE_CURRENCY',
+    classCode: 'CETS',
+    tradable: true,
+    currency: 'rub',
+    exchange: 'MOEX',
+  };
+  const DOLLAR: TInvestmentsInstrument = {
+    figi: 'BBG0013HGFT4',
+    ticker: 'USD000UTSTOM',
+    name: 'Доллар США',
+    type: 'INSTRUMENT_TYPE_CURRENCY',
+    classCode: 'CETS',
+    tradable: true,
+    currency: 'rub',
+    exchange: 'MOEX',
+  };
+  const INSTRUMENTS = [SBER, APPLE, GOLD, DOLLAR];
+
+  /** Как нечёткий поиск отдаёт Сбербанк: шесть инструментов по числу режимов торгов. */
+  const SBER_MODES: TInvestmentsInstrumentShort[] = [
+    sberMode('TCS019029540', '37M'),
+    sberMode('TCS704730N88', 'BEB'),
+    sberMode('TCS009029540', 'SMAL'),
+    short(SBER),
+    sberMode('TCS109029540', 'SPEQ'),
+    sberMode('TCS804730N88', 'RDL'),
+  ];
+
+  /** Фонд, недоступный для торгов через API: классического FIGI нет ни у одного режима. */
+  const UNTRADABLE_FUND: TInvestmentsInstrumentShort[] = [
+    fundMode('TCSM53201X50', 'PTEQ'),
+    fundMode('TCS10A101X50', 'TQTF'),
+    fundMode('TCSM75801X50', 'TQBR'),
+    fundMode('TCS50A101X50', 'PTTF'),
+  ];
+
+  /** Нечёткий поиск по умолчанию: тикер в любом регистре среди известных инструментов. */
+  const search = (query: string): TInvestmentsInstrumentShort[] =>
+    INSTRUMENTS.filter((item) => item.ticker === query.toUpperCase()).map(
+      short,
+    );
+
+  let lastPrices: Map<string, string>;
+  let closePrices: Map<string, string>;
+  let findInstrument: jest.MockedFunction<
+    ITInvestmentsService['findInstrument']
+  >;
+  let findInstruments: jest.MockedFunction<
+    ITInvestmentsService['findInstruments']
+  >;
+  let getInstrument: jest.MockedFunction<ITInvestmentsService['getInstrument']>;
+  let getLastPrices: jest.MockedFunction<ITInvestmentsService['getLastPrices']>;
+  let getClosePrices: jest.MockedFunction<
+    ITInvestmentsService['getClosePrices']
+  >;
+  let warn: jest.SpyInstance;
+  let adapter: TInvestmentsAssetPriceAdapter;
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.setSystemTime(now);
+
+    lastPrices = new Map(INSTRUMENTS.map((item) => [item.figi, '100']));
+    closePrices = new Map();
+    // Точный поиск по умолчанию: инструмент есть, если известен тикер в этом режиме торгов.
+    findInstrument = jest
+      .fn()
+      .mockImplementation((_context: IContext, ticker: string, classCode) =>
+        Promise.resolve(
+          Result.success(
+            INSTRUMENTS.find(
+              (item) => item.ticker === ticker && item.classCode === classCode,
+            ),
+          ),
+        ),
+      );
+    findInstruments = jest
+      .fn()
+      .mockImplementation((_context: IContext, query: string) =>
+        Promise.resolve(Result.success(search(query))),
+      );
+    getInstrument = jest
+      .fn()
+      .mockImplementation((_context: IContext, figi: string) =>
+        Promise.resolve(
+          Result.success(
+            INSTRUMENTS.find((item) => item.figi === figi) ?? APPLE,
+          ),
+        ),
+      );
+    getLastPrices = jest
+      .fn()
+      .mockImplementation((_context: IContext, figis: readonly string[]) =>
+        Promise.resolve(
+          Result.success(
+            figis.flatMap((figi) => {
+              const price = lastPrices.get(figi);
+              return price === undefined ? [] : [{ figi, price, time: now }];
+            }),
+          ),
+        ),
+      );
+    getClosePrices = jest
+      .fn()
+      .mockImplementation((_context: IContext, figis: readonly string[]) =>
+        Promise.resolve(
+          Result.success(
+            figis.flatMap((figi) => {
+              const price = closePrices.get(figi);
+              return price === undefined ? [] : [{ figi, price, time: now }];
+            }),
+          ),
+        ),
+      );
+    warn = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+
+    adapter = new TInvestmentsAssetPriceAdapter({
+      findInstrument,
+      findInstruments,
+      getInstrument,
+      getLastPrices,
+      getClosePrices,
+    });
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  /** Убирает тикер с основных площадок, чтобы по нему пошёл запасной нечёткий поиск. */
+  function leaveMainBoards(ticker: string): void {
+    const lookup = findInstrument.getMockImplementation();
+    findInstrument.mockImplementation(
+      (_context: IContext, requested: string, classCode: string) =>
+        requested === ticker || lookup === undefined
+          ? Promise.resolve(Result.success(undefined))
+          : lookup(_context, requested, classCode),
+    );
+  }
+
+  it('serves stocks and gold', () => {
+    expect(adapter.assetTypes).toEqual([EAssetType.Stock, EAssetType.Gold]);
+  });
+
+  it('prices an instrument traded in dollars as is', async () => {
+    const result = await adapter.getPrice(context, createAsset('aapl'));
+
+    expect(findInstrument.mock.calls.map(([, ticker]) => ticker)).toEqual([
+      'AAPL',
+      'AAPL',
+      'AAPL',
+    ]);
+    expect(findInstrument).toHaveBeenLastCalledWith(context, 'AAPL', 'SPBXM');
+    expect(findInstruments).not.toHaveBeenCalled();
+    expect(getInstrument).not.toHaveBeenCalled();
+    expect(getLastPrices).toHaveBeenCalledWith(context, ['BBG000B9XRY4']);
+    expect(result.value.minor).toBe(10000);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('divides a ruble price by the dollar rate', async () => {
+    lastPrices.set('BBG004730N88', '285.5');
+    lastPrices.set('BBG0013HGFT4', '80');
+
+    const result = await adapter.getPrice(context, createAsset('sber'));
+
+    expect(findInstrument).toHaveBeenCalledWith(context, 'SBER', 'TQBR');
+    expect(findInstrument).toHaveBeenCalledWith(
+      context,
+      'USD000UTSTOM',
+      'CETS',
+    );
+    expect(getLastPrices).toHaveBeenCalledWith(context, ['BBG004730N88']);
+    expect(getLastPrices).toHaveBeenCalledWith(context, ['BBG0013HGFT4']);
+    // 285.5 / 80 = 3.56875: округляется до центов, как цена и хранится
+    expect(result.value.toString()).toBe('3.57');
+    expect(result.value.minor).toBe(357);
+  });
+
+  it('prices gold by its ruble pair whatever the slug is', async () => {
+    lastPrices.set('BBG000VJ5YR4', '8000');
+    lastPrices.set('BBG0013HGFT4', '80');
+
+    const result = await adapter.getPrice(
+      context,
+      createAsset('gold', EAssetType.Gold),
+    );
+
+    expect(findInstrument).toHaveBeenCalledWith(context, 'GLDRUB_TOM', 'CETS');
+    expect(getLastPrices).toHaveBeenCalledWith(context, ['BBG000VJ5YR4']);
+    expect(result.value.minor).toBe(10000);
+  });
+
+  it('takes the close price when there is no last price', async () => {
+    lastPrices.delete('BBG004730N88');
+    lastPrices.set('BBG0013HGFT4', '80');
+    closePrices.set('BBG004730N88', '280');
+
+    const result = await adapter.getPrice(context, createAsset('sber'));
+
+    expect(getClosePrices).toHaveBeenCalledWith(context, ['BBG004730N88']);
+    expect(result.value.minor).toBe(350);
+  });
+
+  it('fails when the instrument has no price at all', async () => {
+    lastPrices.delete('BBG004730N88');
+
+    const result = await adapter.getPrice(context, createAsset('sber'));
+
+    expect(getClosePrices).toHaveBeenCalledWith(context, ['BBG004730N88']);
+    expect(result.exception).toEqual(new AppError('No price for SBER'));
+  });
+
+  it('fails when the dollar rate is zero', async () => {
+    lastPrices.set('BBG0013HGFT4', '0');
+
+    const result = await adapter.getPrice(context, createAsset('sber'));
+
+    expect(result.exception).toEqual(new AppError('USD rate is zero'));
+  });
+
+  describe('when the ticker is missing from the main boards', () => {
+    it('searches, takes the main trading mode and warns about the others', async () => {
+      leaveMainBoards('SBER');
+      findInstruments.mockResolvedValue(Result.success(SBER_MODES));
+
+      const result = await adapter.getPrice(context, createAsset('sber'));
+
+      expect(findInstruments).toHaveBeenCalledWith(context, 'SBER');
+      expect(getInstrument).toHaveBeenCalledWith(context, 'BBG004730N88');
+      expect(getInstrument).not.toHaveBeenCalledWith(context, 'TCS019029540');
+      expect(result.isSuccess()).toBe(true);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledWith(
+        '6 instruments match SBER; taking TQBR (BBG004730N88), others: ' +
+          'SBER (TCS019029540, 37M, Сбербанк), SBER (TCS704730N88, BEB, Сбербанк), ' +
+          'SBER (TCS009029540, SMAL, Сбербанк), SBER (TCS109029540, SPEQ, Сбербанк), ' +
+          'SBER (TCS804730N88, RDL, Сбербанк)',
+      );
+    });
+
+    it('prefers the main board when nothing is tradable through the API', async () => {
+      leaveMainBoards('FUND');
+      findInstruments.mockResolvedValue(Result.success(UNTRADABLE_FUND));
+
+      const result = await adapter.getPrice(context, createAsset('fund'));
+
+      expect(getInstrument).toHaveBeenCalledWith(context, 'TCSM75801X50');
+      expect(result.isSuccess()).toBe(true);
+    });
+
+    it('prefers the classic FIGI when everything else is equal', async () => {
+      leaveMainBoards('FUND');
+      findInstruments.mockResolvedValue(
+        Result.success([
+          fundMode('TCS00A102EQ8', 'TQTF'),
+          fundMode('BBG333333333', 'TQTF'),
+        ]),
+      );
+
+      await adapter.getPrice(context, createAsset('fund'));
+
+      expect(getInstrument).toHaveBeenCalledWith(context, 'BBG333333333');
+    });
+
+    it('ignores instruments of other types and other tickers', async () => {
+      leaveMainBoards('SBER');
+      findInstruments.mockResolvedValue(
+        Result.success([
+          {
+            figi: 'TCS009029540',
+            ticker: 'SBER',
+            name: 'Сбербанк обл',
+            type: 'INSTRUMENT_TYPE_BOND',
+            classCode: 'TQCB',
+            tradable: false,
+          },
+          short(SBER),
+          {
+            figi: 'BBG-SBERS',
+            ticker: 'SBERS',
+            name: 'Сбербанк др',
+            type: 'INSTRUMENT_TYPE_SHARE',
+            classCode: 'TQBR',
+            tradable: false,
+          },
+        ]),
+      );
+
+      const result = await adapter.getPrice(context, createAsset('sber'));
+
+      expect(getInstrument).toHaveBeenCalledWith(context, 'BBG004730N88');
+      expect(getInstrument).not.toHaveBeenCalledWith(context, 'TCS009029540');
+      expect(warn).not.toHaveBeenCalled();
+      expect(result.isSuccess()).toBe(true);
+    });
+
+    it('fails when the search finds nothing', async () => {
+      leaveMainBoards('SBER');
+      findInstruments.mockResolvedValue(Result.success([]));
+
+      const result = await adapter.getPrice(context, createAsset('sber'));
+
+      expect(getInstrument).not.toHaveBeenCalled();
+      expect(result.exception).toEqual(
+        new AppError('Instrument SBER is not found'),
+      );
+    });
+
+    it('does not run the slow search for a short ticker', async () => {
+      leaveMainBoards('AB');
+
+      const result = await adapter.getPrice(context, createAsset('ab'));
+
+      expect(findInstruments).not.toHaveBeenCalled();
+      expect(result.exception).toEqual(
+        new AppError('Instrument AB is not found on TQBR, TQTF, SPBXM'),
+      );
+    });
+  });
+
+  it('fails for a currency it cannot convert', async () => {
+    findInstrument.mockResolvedValue(
+      Result.success({ ...SBER, currency: 'cny' }),
+    );
+
+    const result = await adapter.getPrice(context, createAsset('sber'));
+
+    expect(getLastPrices).not.toHaveBeenCalled();
+    expect(result.exception).toEqual(
+      new AppError('Currency cny of SBER is not supported'),
+    );
+  });
+
+  it('does not ask the API for an invalid slug', async () => {
+    const result = await adapter.getPrice(context, createAsset('broken coin'));
+
+    expect(findInstrument).not.toHaveBeenCalled();
+    expect(result.exception).toEqual(new AppError('Invalid slug: broken coin'));
+  });
+
+  it('does not serve other asset types', async () => {
+    const result = await adapter.getPrice(
+      context,
+      createAsset('btc', EAssetType.Crypto),
+    );
+
+    expect(findInstrument).not.toHaveBeenCalled();
+    expect(result.exception).toEqual(
+      new AppError(
+        'Price of asset type "crypto" is not served by T-Investments',
+      ),
+    );
+  });
+
+  it('looks the instrument up once and reuses it afterwards', async () => {
+    await adapter.getPrice(context, createAsset('aapl'));
+    await adapter.getPrice(context, createAsset('aapl'));
+
+    expect(findInstrument).toHaveBeenCalledTimes(3);
+    expect(getLastPrices).toHaveBeenCalledTimes(2);
+  });
+
+  it('repeats a failed request when the error is retriable', async () => {
+    findInstrument.mockResolvedValueOnce(
+      Result.fail(
+        new TInvestmentsError(
+          'Failed to find the instrument: too many requests',
+          {
+            code: 8,
+            retriable: true,
+          },
+        ),
+      ),
+    );
+
+    const pending = adapter.getPrice(context, createAsset('sber'));
+    await jest.advanceTimersByTimeAsync(RETRY_DELAY_MS - 1);
+    expect(findInstrument).toHaveBeenCalledTimes(1);
+
+    const result = await finish(pending);
+
+    expect(findInstrument.mock.calls.map(([, ticker]) => ticker)).toEqual([
+      'SBER',
+      'SBER',
+      'USD000UTSTOM',
+    ]);
+    // 100 рублей по курсу 100 — это один доллар
+    expect(result.value.minor).toBe(100);
+  });
+
+  it('does not repeat the request when the error is not retriable', async () => {
+    const error = new TInvestmentsError(
+      'Failed to find the instrument: invalid',
+      {
+        code: 3,
+        retriable: false,
+      },
+    );
+    findInstrument.mockResolvedValueOnce(Result.fail(error));
+
+    const result = await adapter.getPrice(context, createAsset('sber'));
+
+    expect(findInstrument).toHaveBeenCalledTimes(1);
+    expect(findInstruments).not.toHaveBeenCalled();
+    expect(result.exception).toBe(error);
+  });
+});
+
+/** Прокручивает все паузы повторов и ждёт завершения адаптера. */
+async function finish<T>(pending: Promise<T>): Promise<T> {
+  await jest.advanceTimersByTimeAsync(0);
+  await jest.runAllTimersAsync();
+
+  return pending;
+}
+
+function short({
+  figi,
+  ticker,
+  name,
+  type,
+  classCode,
+  tradable,
+}: TInvestmentsInstrument): TInvestmentsInstrumentShort {
+  return { figi, ticker, name, type, classCode, tradable };
+}
+
+function sberMode(
+  figi: string,
+  classCode: string,
+): TInvestmentsInstrumentShort {
+  return {
+    figi,
+    ticker: 'SBER',
+    name: 'Сбербанк',
+    type: 'INSTRUMENT_TYPE_SHARE',
+    classCode,
+    tradable: false,
+  };
+}
+
+function fundMode(
+  figi: string,
+  classCode: string,
+): TInvestmentsInstrumentShort {
+  return {
+    figi,
+    ticker: 'FUND',
+    name: 'Фонд',
+    type: 'INSTRUMENT_TYPE_ETF',
+    classCode,
+    tradable: false,
+  };
+}
+
+function createAsset(
+  slug: string,
+  type: EAssetType = EAssetType.Stock,
+): AssetRecord {
+  return {
+    id: 'asset-1',
+    name: slug,
+    slug,
+    type,
+    price: 10000,
+    rate: 1,
+    created_at: new Date('2024-06-01T00:00:00.000Z'),
+    updated_at: new Date('2024-06-01T00:00:00.000Z'),
+  };
+}
+
+function createContext(): IContext {
+  return {
+    requestId: 'request-1',
+    getClient: () => undefined,
+    setClient: () => Result.success(),
+    clearClient: () => Result.success(),
+    startSection: () => Result.success(),
+    endSection: () => Result.success(),
+  };
+}
