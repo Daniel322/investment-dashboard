@@ -16,7 +16,7 @@ NestJS 11 + TypeScript REST-сервис: собирает цены инвест
 
 ## Структура
 
-- `src/modules/`: `domain` (asset, event), `application` (scheduler, investment-providers), `infrastructure` (bybit, t-investments, database, config); общее — `src/common`. Между модулями — алиасы `@common/`, `@domain/`, `@application/`, `@infrastructure/`; новый алиас дублируется в `moduleNameMapper` jest в `package.json`.
+- `src/modules/`: `domain` (asset, portfolio, event), `application` (scheduler, investment-providers), `infrastructure` (bybit, t-investments, database, config); общее — `src/common`. Между модулями — алиасы `@common/`, `@domain/`, `@application/`, `@infrastructure/`; новый алиас дублируется в `moduleNameMapper` jest в `package.json`.
 - Внедрение зависимостей — по токену: `Symbol('I…')` и провайдер `{ provide, useExisting: Класс }` в файле `*.provider.ts` или `*.interface.ts`; модуль регистрирует класс и провайдер, экспортирует токен.
 - База — `pg` без ORM: SQL строками в репозиториях, соединение — глобальный токен `IDatabaseConnection`.
 - Обращение к чужому модулю — через обработчик `CommandHandler` / `QueryHandler` с `handle(context, …)`.
@@ -29,7 +29,9 @@ NestJS 11 + TypeScript REST-сервис: собирает цены инвест
 - `@Transactional()` открывает транзакцию в контексте и требует поле `database` в классе, контекст первым аргументом и возврат `Result`; вложенный вызов с тем же контекстом идёт в уже открытой транзакции.
 - Деньги — `Price`: USD в целых центах, `Price.fromDecimal(string)` возвращает `Result`. В базе `assets.price` — центы, `assets.rate` — проценты с дробью.
 - Событие: `IEventPublisher.publish` пишет строку в таблицу `events`, затем вызывает in-process слушателей `@OnEvent`. Слушатель срабатывает до COMMIT, если событие опубликовано в транзакции; его сбой только логируется.
-- Контроллер: исключительный результат → `InternalServerErrorException`, неверный ввод → `BadRequestException`. Маршруты: `api/v1/assets`, `api/v1/mod/<провайдер>`.
+- Контроллер: исключительный результат → `InternalServerErrorException`, неверный ввод → `BadRequestException`. Маршруты: `api/v1/assets`, `api/v1/mod/<провайдер>`, `api/v1/portfolios`.
+- Исключительный результат контроллера портфелей переводится через `toHttpException`: `NotFoundError` даёт 404, `ConflictError` — 409, остальное — 500 с текстом ошибки. Контроллеры ассетов и провайдеров остаются на прежнем правиле: их «не найдено» — по-прежнему 500.
+- Балансы: дерево `portfolios` (`parent_id`, у корня `null`). Создание, изменение и удаление берут рекомендательную блокировку `lockTree` первой инструкцией транзакции — изменения идут по очереди, поэтому проверки «нет дочерних» и «родитель не потомок» не устаревают. Удалить можно только баланс без дочерних, каскада нет; перенос под себя или потомка даёт 409. Переименование и перенос в `events` не пишутся — только `portfolio.created` и `portfolio.deleted`.
 - Комментарии — по-русски; идентификаторы, логи и сообщения ошибок — по-английски.
 
 ## Цены
