@@ -7,11 +7,17 @@ import { Result } from '@common/utils/result';
 import { ConflictError } from '@common/errors/conflict.error';
 import { NotFoundError } from '@common/errors/not-found.error';
 import { PortfolioRecord } from '@domain/portfolio/domain/portfolio.record';
+import { CreatePortfolioCommandHandler } from '../../application/command-handlers/create-portfolio.handler';
 import { ICreatePortfolioCommandHandler } from '../../application/command-handlers/create-portfolio.handler.provider';
+import { DeletePortfolioCommandHandler } from '../../application/command-handlers/delete-portfolio.handler';
 import { IDeletePortfolioCommandHandler } from '../../application/command-handlers/delete-portfolio.handler.provider';
+import { UpdatePortfolioCommandHandler } from '../../application/command-handlers/update-portfolio.handler';
 import { IUpdatePortfolioCommandHandler } from '../../application/command-handlers/update-portfolio.handler.provider';
+import { GetPortfolioQueryHandler } from '../../application/query-handlers/get-portfolio.handler';
 import { IGetPortfolioQueryHandler } from '../../application/query-handlers/get-portfolio.handler.provider';
+import { GetPortfolioTreeQueryHandler } from '../../application/query-handlers/get-portfolio-tree.handler';
 import { IGetPortfolioTreeQueryHandler } from '../../application/query-handlers/get-portfolio-tree.handler.provider';
+import { ListPortfoliosQueryHandler } from '../../application/query-handlers/list-portfolios.handler';
 import { IListPortfoliosQueryHandler } from '../../application/query-handlers/list-portfolios.handler.provider';
 import { PortfolioController } from './portfolio.controller';
 
@@ -20,20 +26,36 @@ const PARENT_ID = '01890a5d-ac96-774b-bcce-b302099a8058';
 const CHILD_ID = '01890a5d-ac96-774b-bcce-b302099a8059';
 
 describe('PortfolioController over HTTP', () => {
-  let createPortfolio: jest.Mock;
-  let updatePortfolio: jest.Mock;
-  let deletePortfolio: jest.Mock;
-  let getPortfolio: jest.Mock;
-  let listPortfolios: jest.Mock;
-  let getPortfolioTree: jest.Mock;
+  let createPortfolio: jest.MockedFunction<
+    CreatePortfolioCommandHandler['handle']
+  >;
+  let updatePortfolio: jest.MockedFunction<
+    UpdatePortfolioCommandHandler['handle']
+  >;
+  let deletePortfolio: jest.MockedFunction<
+    DeletePortfolioCommandHandler['handle']
+  >;
+  let getPortfolio: jest.MockedFunction<GetPortfolioQueryHandler['handle']>;
+  let listPortfolios: jest.MockedFunction<ListPortfoliosQueryHandler['handle']>;
+  let getPortfolioTree: jest.MockedFunction<
+    GetPortfolioTreeQueryHandler['handle']
+  >;
   let app: INestApplication<Server>;
 
   beforeEach(async () => {
-    createPortfolio = jest.fn().mockResolvedValue(Result.success(createRecord()));
-    updatePortfolio = jest.fn().mockResolvedValue(Result.success(createRecord()));
-    deletePortfolio = jest.fn().mockResolvedValue(Result.success(createRecord()));
+    createPortfolio = jest
+      .fn()
+      .mockResolvedValue(Result.success(createRecord()));
+    updatePortfolio = jest
+      .fn()
+      .mockResolvedValue(Result.success(createRecord()));
+    deletePortfolio = jest
+      .fn()
+      .mockResolvedValue(Result.success(createRecord()));
     getPortfolio = jest.fn().mockResolvedValue(Result.success(createRecord()));
-    listPortfolios = jest.fn().mockResolvedValue(Result.success([createRecord()]));
+    listPortfolios = jest
+      .fn()
+      .mockResolvedValue(Result.success([createRecord()]));
     getPortfolioTree = jest
       .fn()
       .mockResolvedValue(Result.success([treeNode(createRecord())]));
@@ -46,12 +68,30 @@ describe('PortfolioController over HTTP', () => {
           provide: APP_PIPE,
           useValue: new ValidationPipe({ transform: true }),
         },
-        { provide: ICreatePortfolioCommandHandler, useValue: { handle: createPortfolio } },
-        { provide: IUpdatePortfolioCommandHandler, useValue: { handle: updatePortfolio } },
-        { provide: IDeletePortfolioCommandHandler, useValue: { handle: deletePortfolio } },
-        { provide: IGetPortfolioQueryHandler, useValue: { handle: getPortfolio } },
-        { provide: IListPortfoliosQueryHandler, useValue: { handle: listPortfolios } },
-        { provide: IGetPortfolioTreeQueryHandler, useValue: { handle: getPortfolioTree } },
+        {
+          provide: ICreatePortfolioCommandHandler,
+          useValue: { handle: createPortfolio },
+        },
+        {
+          provide: IUpdatePortfolioCommandHandler,
+          useValue: { handle: updatePortfolio },
+        },
+        {
+          provide: IDeletePortfolioCommandHandler,
+          useValue: { handle: deletePortfolio },
+        },
+        {
+          provide: IGetPortfolioQueryHandler,
+          useValue: { handle: getPortfolio },
+        },
+        {
+          provide: IListPortfoliosQueryHandler,
+          useValue: { handle: listPortfolios },
+        },
+        {
+          provide: IGetPortfolioTreeQueryHandler,
+          useValue: { handle: getPortfolioTree },
+        },
       ],
     }).compile();
     app = moduleRef.createNestApplication();

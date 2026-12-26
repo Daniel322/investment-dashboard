@@ -1,9 +1,5 @@
 import { PortfolioRecord } from '@domain/portfolio/domain/portfolio.record';
-import {
-  buildPortfolioTree,
-  flattenPortfolioTree,
-  PortfolioTreeNode,
-} from './portfolio-tree';
+import { buildPortfolioTree, flattenPortfolioTree } from './portfolio-tree';
 
 describe('buildPortfolioTree', () => {
   it('builds nested roots from the sorted flat list', () => {
@@ -59,7 +55,7 @@ describe('buildPortfolioTree', () => {
 
     const tree = buildPortfolioTree(records);
 
-    const root = tree[0] as PortfolioTreeNode;
+    const root = tree[0];
     expect(root.children.map((node) => node.id)).toEqual([
       'child-2',
       'child-1',

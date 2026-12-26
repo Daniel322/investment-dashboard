@@ -25,20 +25,36 @@ import { CreatePortfolioDto } from './dto/create-portfolio.dto';
 import { UpdatePortfolioDto } from './dto/update-portfolio.dto';
 
 describe('PortfolioController', () => {
-  let createPortfolio: jest.MockedFunction<CreatePortfolioCommandHandler['handle']>;
-  let updatePortfolio: jest.MockedFunction<UpdatePortfolioCommandHandler['handle']>;
-  let deletePortfolio: jest.MockedFunction<DeletePortfolioCommandHandler['handle']>;
+  let createPortfolio: jest.MockedFunction<
+    CreatePortfolioCommandHandler['handle']
+  >;
+  let updatePortfolio: jest.MockedFunction<
+    UpdatePortfolioCommandHandler['handle']
+  >;
+  let deletePortfolio: jest.MockedFunction<
+    DeletePortfolioCommandHandler['handle']
+  >;
   let getPortfolio: jest.MockedFunction<GetPortfolioQueryHandler['handle']>;
   let listPortfolios: jest.MockedFunction<ListPortfoliosQueryHandler['handle']>;
-  let getPortfolioTree: jest.MockedFunction<GetPortfolioTreeQueryHandler['handle']>;
+  let getPortfolioTree: jest.MockedFunction<
+    GetPortfolioTreeQueryHandler['handle']
+  >;
   let controller: PortfolioController;
 
   beforeEach(() => {
-    createPortfolio = jest.fn().mockResolvedValue(Result.success(createRecord()));
-    updatePortfolio = jest.fn().mockResolvedValue(Result.success(createRecord()));
-    deletePortfolio = jest.fn().mockResolvedValue(Result.success(createRecord()));
+    createPortfolio = jest
+      .fn()
+      .mockResolvedValue(Result.success(createRecord()));
+    updatePortfolio = jest
+      .fn()
+      .mockResolvedValue(Result.success(createRecord()));
+    deletePortfolio = jest
+      .fn()
+      .mockResolvedValue(Result.success(createRecord()));
     getPortfolio = jest.fn().mockResolvedValue(Result.success(createRecord()));
-    listPortfolios = jest.fn().mockResolvedValue(Result.success([createRecord()]));
+    listPortfolios = jest
+      .fn()
+      .mockResolvedValue(Result.success([createRecord()]));
     getPortfolioTree = jest.fn().mockResolvedValue(Result.success([]));
     controller = new PortfolioController(
       handlerStub<CreatePortfolioCommandHandler>(createPortfolio),
@@ -53,7 +69,10 @@ describe('PortfolioController', () => {
   describe('create', () => {
     it('passes the name and the parent to the command with the request id', async () => {
       const response = await controller.create(
-        createDto({ name: 'Broker', parentId: '01890a5d-ac96-774b-bcce-b302099a8057' }),
+        createDto({
+          name: 'Broker',
+          parentId: '01890a5d-ac96-774b-bcce-b302099a8057',
+        }),
         'request-1',
       );
 
@@ -168,9 +187,7 @@ describe('PortfolioController', () => {
 
     it('responds with 409 when the update conflicts', async () => {
       updatePortfolio.mockResolvedValue(
-        Result.fail(
-          new ConflictError('Cannot move a portfolio under itself'),
-        ),
+        Result.fail(new ConflictError('Cannot move a portfolio under itself')),
       );
 
       await expect(
@@ -201,9 +218,9 @@ describe('PortfolioController', () => {
     it('responds with 500 when the handler fails otherwise', async () => {
       createPortfolio.mockResolvedValue(Result.fail(new Error('save failed')));
 
-      await expect(
-        controller.create(createDto(), 'request-1'),
-      ).rejects.toThrow(new InternalServerErrorException('save failed'));
+      await expect(controller.create(createDto(), 'request-1')).rejects.toThrow(
+        new InternalServerErrorException('save failed'),
+      );
     });
   });
 });
@@ -212,11 +229,15 @@ function handlerStub<T>(handle: unknown): T {
   return { handle } as unknown as T;
 }
 
-function createDto(overrides: Partial<CreatePortfolioDto> = {}): CreatePortfolioDto {
+function createDto(
+  overrides: Partial<CreatePortfolioDto> = {},
+): CreatePortfolioDto {
   return { name: 'Broker', ...overrides };
 }
 
-function updateDto(overrides: Partial<UpdatePortfolioDto> = {}): UpdatePortfolioDto {
+function updateDto(
+  overrides: Partial<UpdatePortfolioDto> = {},
+): UpdatePortfolioDto {
   return { ...overrides };
 }
 

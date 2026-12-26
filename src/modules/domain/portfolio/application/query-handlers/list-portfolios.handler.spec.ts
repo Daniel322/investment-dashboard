@@ -71,7 +71,9 @@ function repositoryFake(methods: Partial<IPortfolioRepository>): object {
   };
 }
 
-function createRecord(overrides: Partial<PortfolioRecord> = {}): PortfolioRecord {
+function createRecord(
+  overrides: Partial<PortfolioRecord> = {},
+): PortfolioRecord {
   return {
     id: 'portfolio-1',
     name: 'Broker',

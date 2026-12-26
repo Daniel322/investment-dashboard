@@ -14,7 +14,9 @@ export class UpdatePortfolioDto {
    * тот пропускает и null, а name: null должно давать 400.
    */
   @ValidateIf((_object, value) => value !== undefined)
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim() : (value as string),
+  )
   @IsString()
   @IsNotEmpty()
   @Length(1, 100)

@@ -1,7 +1,6 @@
 import { IContext } from '@common/context/context.interface';
 import { Result } from '@common/utils/result';
 import { PortfolioRecord } from '@domain/portfolio/domain/portfolio.record';
-import { PortfolioTreeNode } from '@domain/portfolio/application/queries/portfolio-tree';
 import { IPortfolioRepository } from '@domain/portfolio/infrastructure/repositories/portfolio.repository.interface';
 import { GetPortfolioTreeQuery } from '../queries/get-portfolio-tree.query';
 import { GetPortfolioTreeQueryHandler } from './get-portfolio-tree.handler';
@@ -32,7 +31,7 @@ describe('GetPortfolioTreeQueryHandler', () => {
 
     expect(list).toHaveBeenCalledTimes(1);
     expect(result.isSuccess()).toBe(true);
-    const tree = result.value as PortfolioTreeNode[];
+    const tree = result.value;
     expect(tree).toEqual([
       { ...root, children: [{ ...child, children: [] }] },
       { ...other, children: [] },
@@ -71,7 +70,9 @@ function repositoryFake(methods: Partial<IPortfolioRepository>): object {
   };
 }
 
-function createRecord(overrides: Partial<PortfolioRecord> = {}): PortfolioRecord {
+function createRecord(
+  overrides: Partial<PortfolioRecord> = {},
+): PortfolioRecord {
   return {
     id: 'portfolio-1',
     name: 'Broker',

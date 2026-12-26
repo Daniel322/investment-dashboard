@@ -3,7 +3,9 @@ import { ConflictError } from './conflict.error';
 
 describe('ConflictError', () => {
   it('is an AppError', () => {
-    expect(new ConflictError('Portfolio has children')).toBeInstanceOf(AppError);
+    expect(new ConflictError('Portfolio has children')).toBeInstanceOf(
+      AppError,
+    );
     expect(new ConflictError('Portfolio has children')).toBeInstanceOf(Error);
   });
 

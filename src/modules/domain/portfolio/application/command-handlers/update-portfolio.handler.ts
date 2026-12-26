@@ -74,8 +74,7 @@ export class UpdatePortfolioCommandHandler implements CommandHandler<
     const portfolio = Portfolio.fromRecord(found.value);
 
     const parentChanged =
-      command.parentId !== undefined &&
-      command.parentId !== portfolio.parentId;
+      command.parentId !== undefined && command.parentId !== portfolio.parentId;
     if (parentChanged) {
       const moved = await this.move(context, portfolio, command.parentId);
       if (moved.isExceptional()) {

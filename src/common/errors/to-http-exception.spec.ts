@@ -32,10 +32,10 @@ describe('toHttpException', () => {
     ['a plain Error', new Error('save failed')],
     ['an AppError', new (class extends Error {})('boom')],
   ])('maps %s to 500 with the error text', (_case, error) => {
-    const exception = toHttpException(error as Error);
+    const exception = toHttpException(error);
 
     expect(exception).toBeInstanceOf(InternalServerErrorException);
     expect(exception.getStatus()).toBe(500);
-    expect(exception.message).toBe((error as Error).message);
+    expect(exception.message).toBe(error.message);
   });
 });

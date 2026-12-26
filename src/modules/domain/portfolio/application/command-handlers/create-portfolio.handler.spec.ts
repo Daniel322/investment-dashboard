@@ -50,7 +50,11 @@ describe('CreatePortfolioCommandHandler', () => {
 
     handler = new CreatePortfolioCommandHandler(
       repositoryFake({ save, findById, lockTree }),
-      databaseFake({ startTransaction, commitTransaction, rollbackTransaction }),
+      databaseFake({
+        startTransaction,
+        commitTransaction,
+        rollbackTransaction,
+      }),
       { publish },
     );
   });
@@ -93,7 +97,9 @@ describe('CreatePortfolioCommandHandler', () => {
   });
 
   it('creates a child portfolio and looks the parent up inside the transaction', async () => {
-    findById.mockResolvedValue(Result.success(createRecord({ id: 'parent-1' })));
+    findById.mockResolvedValue(
+      Result.success(createRecord({ id: 'parent-1' })),
+    );
 
     const result = await handler.handle(
       context,
@@ -234,7 +240,7 @@ function repositoryFake(
     findDescendantIds: jest.fn(),
     lockTree: jest.fn(),
     ...methods,
-  } as unknown as IPortfolioRepository;
+  };
 }
 
 function databaseFake(
@@ -246,7 +252,7 @@ function databaseFake(
     commitTransaction: jest.fn(),
     rollbackTransaction: jest.fn(),
     ...methods,
-  } as unknown as IDatabaseConnection;
+  };
 }
 
 function createCommand(): CreatePortfolioCommand {
@@ -268,7 +274,9 @@ function callOrder(mock: { mock: { invocationCallOrder: number[] } }): number {
   return mock.mock.invocationCallOrder[0] ?? Number.POSITIVE_INFINITY;
 }
 
-function createRecord(overrides: Partial<PortfolioRecord> = {}): PortfolioRecord {
+function createRecord(
+  overrides: Partial<PortfolioRecord> = {},
+): PortfolioRecord {
   return {
     id: 'portfolio-1',
     name: 'Broker',

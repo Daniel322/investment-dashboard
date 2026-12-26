@@ -21,7 +21,10 @@ describe('GetPortfolioQueryHandler', () => {
   it('returns the portfolio from the repository', async () => {
     const record = createRecord();
 
-    const result = await handler.handle(context, new GetPortfolioQuery('portfolio-1'));
+    const result = await handler.handle(
+      context,
+      new GetPortfolioQuery('portfolio-1'),
+    );
 
     expect(findById).toHaveBeenCalledTimes(1);
     expect(findById).toHaveBeenCalledWith(context, 'portfolio-1');
@@ -32,7 +35,10 @@ describe('GetPortfolioQueryHandler', () => {
   it('returns 404 when the portfolio does not exist', async () => {
     findById.mockResolvedValue(Result.success(undefined));
 
-    const result = await handler.handle(context, new GetPortfolioQuery('missing'));
+    const result = await handler.handle(
+      context,
+      new GetPortfolioQuery('missing'),
+    );
 
     expect(result.isExceptional()).toBe(true);
     expect(result.exception).toEqual(
@@ -44,7 +50,10 @@ describe('GetPortfolioQueryHandler', () => {
     const error = new Error('select failed');
     findById.mockResolvedValue(Result.fail(error));
 
-    const result = await handler.handle(context, new GetPortfolioQuery('portfolio-1'));
+    const result = await handler.handle(
+      context,
+      new GetPortfolioQuery('portfolio-1'),
+    );
 
     expect(result.isExceptional()).toBe(true);
     expect(result.exception).toBe(error);
@@ -63,7 +72,9 @@ function repositoryFake(methods: Partial<IPortfolioRepository>): object {
   };
 }
 
-function createRecord(overrides: Partial<PortfolioRecord> = {}): PortfolioRecord {
+function createRecord(
+  overrides: Partial<PortfolioRecord> = {},
+): PortfolioRecord {
   return {
     id: 'portfolio-1',
     name: 'Broker',

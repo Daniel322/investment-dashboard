@@ -21,7 +21,8 @@ export function buildPortfolioTree(
     const node = nodes.get(record.id);
     if (node === undefined) continue;
 
-    const parent = record.parent_id === null ? undefined : nodes.get(record.parent_id);
+    const parent =
+      record.parent_id === null ? undefined : nodes.get(record.parent_id);
     if (parent === undefined) {
       roots.push(node);
     } else {

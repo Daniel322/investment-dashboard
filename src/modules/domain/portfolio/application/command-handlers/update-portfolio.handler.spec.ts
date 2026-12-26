@@ -15,7 +15,9 @@ describe('UpdatePortfolioCommandHandler', () => {
   const now = new Date('2024-06-01T00:00:00.000Z');
 
   let findById: jest.MockedFunction<IPortfolioRepository['findById']>;
-  let findDescendantIds: jest.MockedFunction<IPortfolioRepository['findDescendantIds']>;
+  let findDescendantIds: jest.MockedFunction<
+    IPortfolioRepository['findDescendantIds']
+  >;
   let save: jest.MockedFunction<IPortfolioRepository['save']>;
   let lockTree: jest.MockedFunction<IPortfolioRepository['lockTree']>;
   let publish: jest.MockedFunction<IEventPublisher['publish']>;
@@ -45,7 +47,11 @@ describe('UpdatePortfolioCommandHandler', () => {
 
     handler = new UpdatePortfolioCommandHandler(
       repositoryFake({ findById, findDescendantIds, save, lockTree }),
-      databaseFake({ startTransaction, commitTransaction, rollbackTransaction }),
+      databaseFake({
+        startTransaction,
+        commitTransaction,
+        rollbackTransaction,
+      }),
     );
   });
 
@@ -84,11 +90,13 @@ describe('UpdatePortfolioCommandHandler', () => {
   });
 
   it('moves the portfolio under another parent', async () => {
-    findById.mockImplementation(async (_context, id) =>
-      Result.success(
-        id === 'parent-2'
-          ? createRecord({ id: 'parent-2', name: 'Exchange' })
-          : createRecord(),
+    findById.mockImplementation((_context, id) =>
+      Promise.resolve(
+        Result.success(
+          id === 'parent-2'
+            ? createRecord({ id: 'parent-2', name: 'Exchange' })
+            : createRecord(),
+        ),
       ),
     );
 
@@ -108,11 +116,13 @@ describe('UpdatePortfolioCommandHandler', () => {
   });
 
   it('renames and moves in one command', async () => {
-    findById.mockImplementation(async (_context, id) =>
-      Result.success(
-        id === 'parent-2'
-          ? createRecord({ id: 'parent-2', name: 'Exchange' })
-          : createRecord(),
+    findById.mockImplementation((_context, id) =>
+      Promise.resolve(
+        Result.success(
+          id === 'parent-2'
+            ? createRecord({ id: 'parent-2', name: 'Exchange' })
+            : createRecord(),
+        ),
       ),
     );
 
@@ -305,7 +315,7 @@ function repositoryFake(
     findDescendantIds: jest.fn(),
     lockTree: jest.fn(),
     ...methods,
-  } as unknown as IPortfolioRepository;
+  };
 }
 
 function databaseFake(
@@ -317,14 +327,16 @@ function databaseFake(
     commitTransaction: jest.fn(),
     rollbackTransaction: jest.fn(),
     ...methods,
-  } as unknown as IDatabaseConnection;
+  };
 }
 
 function callOrder(mock: { mock: { invocationCallOrder: number[] } }): number {
   return mock.mock.invocationCallOrder[0] ?? Number.POSITIVE_INFINITY;
 }
 
-function createRecord(overrides: Partial<PortfolioRecord> = {}): PortfolioRecord {
+function createRecord(
+  overrides: Partial<PortfolioRecord> = {},
+): PortfolioRecord {
   return {
     id: 'portfolio-1',
     name: 'Broker',

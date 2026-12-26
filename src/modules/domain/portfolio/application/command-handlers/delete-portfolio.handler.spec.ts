@@ -15,7 +15,9 @@ describe('DeletePortfolioCommandHandler', () => {
   const now = new Date('2024-06-01T00:00:00.000Z');
 
   let findById: jest.MockedFunction<IPortfolioRepository['findById']>;
-  let findDescendantIds: jest.MockedFunction<IPortfolioRepository['findDescendantIds']>;
+  let findDescendantIds: jest.MockedFunction<
+    IPortfolioRepository['findDescendantIds']
+  >;
   let deleteById: jest.MockedFunction<IPortfolioRepository['deleteById']>;
   let lockTree: jest.MockedFunction<IPortfolioRepository['lockTree']>;
   let publish: jest.MockedFunction<IEventPublisher['publish']>;
@@ -45,7 +47,11 @@ describe('DeletePortfolioCommandHandler', () => {
 
     handler = new DeletePortfolioCommandHandler(
       repositoryFake({ findById, findDescendantIds, deleteById, lockTree }),
-      databaseFake({ startTransaction, commitTransaction, rollbackTransaction }),
+      databaseFake({
+        startTransaction,
+        commitTransaction,
+        rollbackTransaction,
+      }),
       { publish },
     );
   });
@@ -202,7 +208,7 @@ function repositoryFake(
     findDescendantIds: jest.fn(),
     lockTree: jest.fn(),
     ...methods,
-  } as unknown as IPortfolioRepository;
+  };
 }
 
 function databaseFake(
@@ -214,7 +220,7 @@ function databaseFake(
     commitTransaction: jest.fn(),
     rollbackTransaction: jest.fn(),
     ...methods,
-  } as unknown as IDatabaseConnection;
+  };
 }
 
 function publishedEvent(
@@ -232,7 +238,9 @@ function callOrder(mock: { mock: { invocationCallOrder: number[] } }): number {
   return mock.mock.invocationCallOrder[0] ?? Number.POSITIVE_INFINITY;
 }
 
-function createRecord(overrides: Partial<PortfolioRecord> = {}): PortfolioRecord {
+function createRecord(
+  overrides: Partial<PortfolioRecord> = {},
+): PortfolioRecord {
   return {
     id: 'portfolio-1',
     name: 'Broker',

@@ -27,7 +27,9 @@ describe('PortfolioRepository', () => {
   describe('save', () => {
     it('inserts a portfolio when the locked row does not exist', async () => {
       const record = createRecord();
-      const stored = createRecord({ updated_at: new Date('2024-07-01T00:00:00.000Z') });
+      const stored = createRecord({
+        updated_at: new Date('2024-07-01T00:00:00.000Z'),
+      });
       query
         .mockResolvedValueOnce(Result.success([]))
         .mockResolvedValueOnce(Result.success([stored]));
@@ -165,9 +167,7 @@ describe('PortfolioRepository', () => {
 
       const result = await repository.list(context);
 
-      expect(calledSql(query)).toContain(
-        'ORDER BY created_at ASC, id ASC',
-      );
+      expect(calledSql(query)).toContain('ORDER BY created_at ASC, id ASC');
       expect(calledSql(query)).not.toContain('FOR UPDATE');
       expect(calledParams(query)).toEqual([]);
       expect(result.isSuccess()).toBe(true);

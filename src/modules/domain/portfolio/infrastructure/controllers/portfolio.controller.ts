@@ -137,7 +137,9 @@ export class PortfolioController {
     @Headers('x-request-id') requestId?: string,
   ): Promise<PortfolioResponse> {
     if (body.name === undefined && body.parentId === undefined) {
-      throw new BadRequestException('Nothing to update: pass a name or a parent');
+      throw new BadRequestException(
+        'Nothing to update: pass a name or a parent',
+      );
     }
 
     const context = new Context(requestId ?? randomUUID());
