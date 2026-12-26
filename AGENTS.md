@@ -1,0 +1,45 @@
+# AGENTS.md
+
+NestJS 11 + TypeScript REST-сервис: собирает цены инвестиционных активов из Bybit и Т-Инвестиций в PostgreSQL.
+`README.md` — нетронутый шаблон NestJS; назначение модулей описывают комментарии в коде (они по-русски).
+
+## Команды
+
+- Все команды запускать из корня репозитория: `.env` читается относительно текущей директории.
+- Тесты: `npm test` (все, без базы и сети); один файл или тест — `npx jest src/modules/infrastructure/bybit/infrastructure/services/bybit.service.spec.ts -t getBalance`.
+- Проверка типов: `npx tsc --noEmit -p tsconfig.json` — отдельного скрипта нет; проверяются `src/` и `test/`.
+- Проверка стиля без записи: `npx eslint "{src,apps,libs,test}/**/*.ts"` и `npx prettier --check "src/**/*.ts" "test/**/*.ts"`. `npm run lint` (содержит `--fix`) и `npm run format` переписывают файлы.
+- Запуск: `npm run migrate:up`, затем `npm run start:dev` (или `npm run build` и `npm run start:prod`; nest CLI переписывает алиасы в относительные пути). При старте сервис проверяет связь с PostgreSQL, Bybit и Т-Инвестициями и падает при неверных учётных данных.
+- Переменные окружения: список и обязательность — zod-схема в `src/modules/infrastructure/config/config.ts`; файла-примера нет.
+- Миграции — рукописный SQL в `migrations/`: `npm run migrate:create -- <name>` создаёт файл с маркерами `-- Up Migration` и `-- Down Migration`, `npm run migrate:up` / `npm run migrate:down` применяют и откатывают. При старте миграции не выполняются.
+- `npm run test:e2e` не работает (остаток шаблона плюс ESM `@nestjs/config` в Jest): e2e-покрытия нет.
+
+## Структура
+
+- `src/modules/`: `domain` (asset, event), `application` (scheduler, investment-providers), `infrastructure` (bybit, t-investments, database, config); общее — `src/common`. Между модулями — алиасы `@common/`, `@domain/`, `@application/`, `@infrastructure/`; новый алиас дублируется в `moduleNameMapper` jest в `package.json`.
+- Внедрение зависимостей — по токену: `Symbol('I…')` и провайдер `{ provide, useExisting: Класс }` в файле `*.provider.ts` или `*.interface.ts`; модуль регистрирует класс и провайдер, экспортирует токен.
+- База — `pg` без ORM: SQL строками в репозиториях, соединение — глобальный токен `IDatabaseConnection`.
+- Обращение к чужому модулю — через обработчик `CommandHandler` / `QueryHandler` с `handle(context, …)`.
+
+## Правила кода
+
+- Сбои возвращаются, а не бросаются: сервисы, обработчики и репозитории отдают `Result<T, Error>` (`Result.success` / `Result.fail`), вызывающий проверяет `isExceptional()`. Исключение — признак бага: `Retry` и `Transactional` пробрасывают его наружу.
+- Ошибка наследует `AppError(message, retriable)`; `retriable=true` — только у сбоев, которые проходят сами. `Retry` повторяет лишь их.
+- Первым параметром идёт `IContext`; `Context(requestId)` создаётся на входе (контроллер — из заголовка `x-request-id`, тик крона, слушатель события).
+- `@Transactional()` открывает транзакцию в контексте и требует поле `database` в классе, контекст первым аргументом и возврат `Result`; вложенный вызов с тем же контекстом идёт в уже открытой транзакции.
+- Деньги — `Price`: USD в целых центах, `Price.fromDecimal(string)` возвращает `Result`. В базе `assets.price` — центы, `assets.rate` — проценты с дробью.
+- Событие: `IEventPublisher.publish` пишет строку в таблицу `events`, затем вызывает in-process слушателей `@OnEvent`. Слушатель срабатывает до COMMIT, если событие опубликовано в транзакции; его сбой только логируется.
+- Контроллер: исключительный результат → `InternalServerErrorException`, неверный ввод → `BadRequestException`. Маршруты: `api/v1/assets`, `api/v1/mod/<провайдер>`.
+- Комментарии — по-русски; идентификаторы, логи и сообщения ошибок — по-английски.
+
+## Цены
+
+- Поток: кроны `update-crypto-prices` и `update-stock-prices` (раз в 5 минут, UTC) → `UpdateAssetPricesCommandHandler` → адаптер по `EAssetType` → событие `asset.price-updated` → обновление `assets.price`.
+- Адаптеры (`IAssetPriceAdapter`), по одному на тип: Bybit — `Crypto` (спот-пара `<SLUG>USDT`), Т-Инвестиции — `Stock` и `Gold`, номинал 1 USD — `Cash`. Для `Deposit` и `Usd` адаптера нет; расписание обновляет `Crypto` и `Stock`, джоба для `Gold` пока нет. Адаптер Т-Инвестиций запрашивает курс доллара один раз на контекст, поэтому тик обходится в N + 1 запрос.
+- Новый источник цены: адаптер в модуле провайдера с экспортированным токеном, токен — в `inject` файла `asset-price-adapters.provider.ts`, модуль — в импорт `InvestmentProvidersModule`. Второй адаптер на тот же тип роняет приложение при старте.
+- T-Invest API подписан корнем Минцифры: `trustRussianRootCa()` добавляет его в доверие всего процесса и требует Node.js 24.5+.
+
+## Тесты
+
+- Классы создаются напрямую с рукописными фейками, SDK подменяются `jest.mock` (`bybit-api`, `pg`); HTTP-слой проверяется в `*.controller.http.spec.ts` через Nest `Test` и supertest.
+- `@nestjs/config` — ESM и не загружается в Jest: в спеке, чей граф импортов доходит до него, нужен `jest.mock('@nestjs/config', () => ({ ConfigService: class {} }))`.

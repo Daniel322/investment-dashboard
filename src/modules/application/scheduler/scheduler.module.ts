@@ -9,6 +9,7 @@ import {
   updateAssetPricesCommandHandlerProvider,
 } from './application/command-handlers/update-asset-prices.handler.provider';
 import { UpdateCryptoPricesCron } from './infrastructure/cron/update-crypto-prices.cron';
+import { UpdateStockPricesCron } from './infrastructure/cron/update-stock-prices.cron';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { UpdateCryptoPricesCron } from './infrastructure/cron/update-crypto-pric
     UpdateAssetPricesCommandHandler,
     updateAssetPricesCommandHandlerProvider,
     UpdateCryptoPricesCron,
+    UpdateStockPricesCron,
   ],
   exports: [IUpdateAssetPricesCommandHandler],
 })

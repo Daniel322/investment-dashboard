@@ -78,6 +78,9 @@ const RUB = 'RUB';
  * инструмент запоминается до перезапуска. Цена приводится к USD: инструменты в
  * долларах берутся как есть, рублёвые делятся на курс доллара из того же API.
  * Если последней цены нет — берётся цена закрытия последней сессии.
+ *
+ * Курс доллара запрашивается один раз на контекст: джоб цен обходит все ассеты
+ * тика с одним контекстом, и рублёвые цены тика считаются по одному курсу.
  */
 @Injectable()
 export class TInvestmentsAssetPriceAdapter implements IAssetPriceAdapter {
@@ -86,6 +89,20 @@ export class TInvestmentsAssetPriceAdapter implements IAssetPriceAdapter {
   private readonly logger = new Logger(TInvestmentsAssetPriceAdapter.name);
 
   private readonly instruments = new Map<string, TInvestmentsInstrument>();
+
+  /**
+   * Курс доллара на проход: контекст — начатый запрос курса.
+   *
+   * Запомнен промис, а не готовое значение: одновременные вызовы с тем же
+   * контекстом получают тот же запрос, а не стартуют свой. Неудача запоминается
+   * наравне с удачей: остальные рублёвые ассеты прохода падают сразу с той же
+   * ошибкой и не переспрашивают упавший API. Вместе с контекстом запись уходит
+   * в сборку мусора, следующий проход начинает с чистого листа.
+   */
+  private readonly usdRates = new WeakMap<
+    IContext,
+    Promise<Result<Decimal, Error>>
+  >();
 
   constructor(
     @Inject(ITInvestmentsService)
@@ -279,7 +296,21 @@ export class TInvestmentsAssetPriceAdapter implements IAssetPriceAdapter {
         );
   }
 
-  private async usdRate(context: IContext): Promise<Result<Decimal, Error>> {
+  /** Курс доллара на проход: первый вызок запрашивает, остальные ждут тот же запрос. */
+  private usdRate(context: IContext): Promise<Result<Decimal, Error>> {
+    let rate = this.usdRates.get(context);
+    if (rate === undefined) {
+      rate = this.fetchUsdRate(context);
+      this.usdRates.set(context, rate);
+    }
+
+    return rate;
+  }
+
+  /** Запрашивает курс доллара: находит инструмент и берёт его котировку. */
+  private async fetchUsdRate(
+    context: IContext,
+  ): Promise<Result<Decimal, Error>> {
     const dollar = await this.resolve(context, USD_TICKER, DOLLAR_MARKET);
     if (dollar.isExceptional()) {
       return Result.fail(dollar.exception);

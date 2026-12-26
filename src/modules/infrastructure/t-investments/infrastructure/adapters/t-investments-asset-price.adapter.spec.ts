@@ -200,7 +200,10 @@ describe('TInvestmentsAssetPriceAdapter', () => {
     expect(findInstrument).toHaveBeenLastCalledWith(context, 'AAPL', 'SPBXM');
     expect(findInstruments).not.toHaveBeenCalled();
     expect(getInstrument).not.toHaveBeenCalled();
+    // Спрошена только цена бумаги: курс доллара для неё не нужен
+    expect(getLastPrices).toHaveBeenCalledTimes(1);
     expect(getLastPrices).toHaveBeenCalledWith(context, ['BBG000B9XRY4']);
+    expect(getClosePrices).not.toHaveBeenCalled();
     expect(result.value.minor).toBe(10000);
     expect(warn).not.toHaveBeenCalled();
   });
@@ -264,6 +267,104 @@ describe('TInvestmentsAssetPriceAdapter', () => {
     const result = await adapter.getPrice(context, createAsset('sber'));
 
     expect(result.exception).toEqual(new AppError('USD rate is zero'));
+  });
+
+  /** Курс доллара запрашивается один раз на проход — на один контекст. */
+  describe('dollar rate', () => {
+    /** Запросы котировки доллара: [контекст, figi]. */
+    function rateRequests(mock: {
+      mock: { calls: Array<[IContext, readonly string[]]> };
+    }): Array<[IContext, readonly string[]]> {
+      return mock.mock.calls.filter(([, figis]) => figis.includes(DOLLAR.figi));
+    }
+
+    /** Рублёвые цены: Сбербанк 285.5 ₽ и золото 8000 ₽ при курсе 80 ₽ за доллар. */
+    function setRublePrices(): void {
+      lastPrices.set('BBG004730N88', '285.5');
+      lastPrices.set('BBG000VJ5YR4', '8000');
+      lastPrices.set('BBG0013HGFT4', '80');
+    }
+
+    it('asks for the rate once when a run prices several ruble instruments', async () => {
+      setRublePrices();
+
+      const sber = await adapter.getPrice(context, createAsset('sber'));
+      const gold = await adapter.getPrice(
+        context,
+        createAsset('gold', EAssetType.Gold),
+      );
+
+      expect(getLastPrices.mock.calls.map(([, figis]) => figis)).toEqual([
+        ['BBG004730N88'],
+        ['BBG0013HGFT4'],
+        ['BBG000VJ5YR4'],
+      ]);
+      // 285.5 / 80 = 3.56875 и 8000 / 80 = 100 — по одному курсу
+      expect(sber.value.toString()).toBe('3.57');
+      expect(gold.value.toString()).toBe('100');
+    });
+
+    it('shares one rate request between concurrent calls of the same context', async () => {
+      setRublePrices();
+
+      const [sber, gold] = await Promise.all([
+        adapter.getPrice(context, createAsset('sber')),
+        adapter.getPrice(context, createAsset('gold', EAssetType.Gold)),
+      ]);
+
+      expect(getLastPrices).toHaveBeenCalledTimes(3);
+      expect(rateRequests(getLastPrices)).toEqual([[context, [DOLLAR.figi]]]);
+      expect(sber.value.toString()).toBe('3.57');
+      expect(gold.value.toString()).toBe('100');
+    });
+
+    it('asks for the rate again in a new context', async () => {
+      setRublePrices();
+      const nextRun = createContext();
+
+      const first = await adapter.getPrice(context, createAsset('sber'));
+      // Курс изменился между проходами
+      lastPrices.set('BBG0013HGFT4', '90');
+      const second = await adapter.getPrice(nextRun, createAsset('sber'));
+
+      // 285.5 / 80 = 3.56875, 285.5 / 90 = 3.1722…
+      expect(first.value.toString()).toBe('3.57');
+      expect(second.value.toString()).toBe('3.17');
+      expect(rateRequests(getLastPrices)).toEqual([
+        [context, [DOLLAR.figi]],
+        [nextRun, [DOLLAR.figi]],
+      ]);
+    });
+
+    it('remembers a failed rate until the end of the run and asks again in the next one', async () => {
+      setRublePrices();
+      // У доллара нет ни последней цены, ни цены закрытия
+      lastPrices.delete('BBG0013HGFT4');
+      const nextRun = createContext();
+
+      const sber = await adapter.getPrice(context, createAsset('sber'));
+      const gold = await adapter.getPrice(
+        context,
+        createAsset('gold', EAssetType.Gold),
+      );
+      // Курс появился, но проход уже запомнил неудачу — она доживает до его конца
+      lastPrices.set('BBG0013HGFT4', '80');
+      const recovered = await adapter.getPrice(
+        nextRun,
+        createAsset('gold', EAssetType.Gold),
+      );
+
+      expect(sber.exception).toEqual(new AppError('No price for USD000UTSTOM'));
+      // Тот же результат без нового запроса: упавший API не переспрашивается
+      expect(gold.exception).toBe(sber.exception);
+      expect(recovered.isSuccess()).toBe(true);
+      expect(recovered.value.toString()).toBe('100');
+      expect(rateRequests(getLastPrices)).toEqual([
+        [context, [DOLLAR.figi]],
+        [nextRun, [DOLLAR.figi]],
+      ]);
+      expect(rateRequests(getClosePrices)).toEqual([[context, [DOLLAR.figi]]]);
+    });
   });
 
   describe('when the ticker is missing from the main boards', () => {
