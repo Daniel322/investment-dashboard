@@ -69,6 +69,21 @@ describe('TInvestmentsAssetPriceAdapter', () => {
     exchange: 'MOEX',
   };
   const INSTRUMENTS = [SBER, APPLE, GOLD, DOLLAR, CORPORATE_BOND];
+  const EURO: TInvestmentsInstrument = {
+    figi: 'BBG0013HGFT6',
+    ticker: 'EUR000UTSTOM',
+    name: 'Евро',
+    type: 'INSTRUMENT_TYPE_CURRENCY',
+    classCode: 'CETS',
+    tradable: true,
+    currency: 'rub',
+    exchange: 'MOEX',
+  };
+  const EURO_FALLBACK: TInvestmentsInstrument = {
+    ...EURO,
+    figi: 'BBG0013HGFT7',
+    ticker: 'EUR_RUB__TOM',
+  };
 
   /** Как нечёткий поиск отдаёт корпоративную облигацию: режим TQCB и четыре второстепенных. */
   const BOND_MODES: TInvestmentsInstrumentShort[] = [
@@ -210,11 +225,12 @@ describe('TInvestmentsAssetPriceAdapter', () => {
     );
   }
 
-  it('serves stocks, gold and bonds', () => {
+  it('serves stocks, gold, bonds and cash', () => {
     expect(adapter.assetTypes).toEqual([
       EAssetType.Stock,
       EAssetType.Gold,
       EAssetType.Bond,
+      EAssetType.Cash,
     ]);
   });
 
@@ -416,6 +432,120 @@ describe('TInvestmentsAssetPriceAdapter', () => {
       // Основной режим TQCB с классическим FIGI выбран из пяти
       expect(getInstrument).toHaveBeenCalledWith(context, 'BBG00R4XKV58');
       expect(result.value.minor).toBe(1265625000);
+    });
+  });
+
+  describe('cash', () => {
+    beforeEach(() => {
+      findInstrument.mockImplementation(
+        (_context: IContext, ticker: string, classCode) =>
+          Promise.resolve(
+            Result.success(
+              [DOLLAR, EURO, EURO_FALLBACK].find(
+                (item) =>
+                  item.ticker === ticker && item.classCode === classCode,
+              ),
+            ),
+          ),
+      );
+      lastPrices.set('BBG0013HGFT4', '80');
+      lastPrices.set('BBG0013HGFT6', '100');
+      lastPrices.set('BBG0013HGFT7', '100');
+    });
+
+    it('returns one for a usd slug without any requests', async () => {
+      const result = await adapter.getPrice(
+        context,
+        createAsset('usd', EAssetType.Cash),
+      );
+
+      expect(findInstrument).not.toHaveBeenCalled();
+      expect(getLastPrices).not.toHaveBeenCalled();
+      expect(result.value.minor).toBe(100000000);
+    });
+
+    it('divides one by the dollar rate for a rub slug', async () => {
+      const result = await adapter.getPrice(
+        context,
+        createAsset('rub', EAssetType.Cash),
+      );
+
+      expect(findInstrument).toHaveBeenCalledWith(
+        context,
+        'USD000UTSTOM',
+        'CETS',
+      );
+      // 1 / 80 = 0.0125
+      expect(result.value.minor).toBe(1250000);
+    });
+
+    it('divides the euro rate by the dollar rate for a eur slug', async () => {
+      const result = await adapter.getPrice(
+        context,
+        createAsset('eur', EAssetType.Cash),
+      );
+
+      expect(findInstrument).toHaveBeenCalledWith(
+        context,
+        'EUR000UTSTOM',
+        'CETS',
+      );
+      // 100 / 80 = 1.25
+      expect(result.value.minor).toBe(125000000);
+    });
+
+    it('asks for the euro and dollar rates once per run', async () => {
+      await adapter.getPrice(context, createAsset('eur', EAssetType.Cash));
+      await adapter.getPrice(context, createAsset('eur', EAssetType.Cash));
+
+      expect(getLastPrices.mock.calls.map(([, figis]) => figis)).toEqual([
+        ['BBG0013HGFT6'],
+        ['BBG0013HGFT4'],
+      ]);
+    });
+
+    it('falls back to the second euro ticker', async () => {
+      findInstrument.mockImplementation((_context, ticker, classCode) =>
+        Promise.resolve(
+          Result.success(
+            ticker === 'EUR_RUB__TOM' && classCode === 'CETS'
+              ? EURO_FALLBACK
+              : ticker === 'USD000UTSTOM' && classCode === 'CETS'
+                ? DOLLAR
+                : undefined,
+          ),
+        ),
+      );
+
+      const result = await adapter.getPrice(
+        context,
+        createAsset('eur', EAssetType.Cash),
+      );
+
+      expect(findInstrument).toHaveBeenCalledWith(
+        context,
+        'EUR000UTSTOM',
+        'CETS',
+      );
+      expect(findInstrument).toHaveBeenCalledWith(
+        context,
+        'EUR_RUB__TOM',
+        'CETS',
+      );
+      expect(result.value.minor).toBe(125000000);
+    });
+
+    it('fails on a slug the adapter does not serve', async () => {
+      const result = await adapter.getPrice(
+        context,
+        createAsset('gbp', EAssetType.Cash),
+      );
+
+      expect(result.isExceptional()).toBe(true);
+      expect(result.exception.message).toBe(
+        'Cash currency gbp is not served by T-Investments',
+      );
+      expect(findInstrument).not.toHaveBeenCalled();
     });
   });
 

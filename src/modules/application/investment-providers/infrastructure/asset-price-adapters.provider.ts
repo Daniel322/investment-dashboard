@@ -4,16 +4,11 @@ import { ITInvestmentsAssetPriceAdapter } from '@infrastructure/t-investments/in
 import type { IAssetPriceAdapter } from '@application/investment-providers/application/asset-price.adapter.interface';
 import { IAssetPriceAdapters } from '@application/investment-providers/application/asset-price-adapters.interface';
 import { AssetPriceAdapters } from '@application/investment-providers/application/asset-price-adapters';
-import { NominalAssetPriceAdapter } from './nominal-asset-price.adapter';
 
 /** Источники цен, которые собираются в фабрику. Новый источник добавляется здесь. */
 export const assetPriceAdaptersProvider: Provider = {
   provide: IAssetPriceAdapters,
   useFactory: (...adapters: IAssetPriceAdapter[]) =>
     new AssetPriceAdapters(adapters),
-  inject: [
-    IBybitAssetPriceAdapter,
-    ITInvestmentsAssetPriceAdapter,
-    NominalAssetPriceAdapter,
-  ],
+  inject: [IBybitAssetPriceAdapter, ITInvestmentsAssetPriceAdapter],
 };
