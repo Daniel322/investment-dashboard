@@ -1,4 +1,8 @@
-import { DatabaseError, toDatabaseError } from './database.error';
+import {
+  DatabaseError,
+  isUniqueViolation,
+  toDatabaseError,
+} from './database.error';
 
 describe('toDatabaseError', () => {
   it('keeps a DatabaseError as is', () => {
@@ -66,5 +70,26 @@ describe('toDatabaseError', () => {
     expect(error.message).toBe('boom');
     expect(error.retriable).toBe(false);
     expect(error.cause).toBe('boom');
+  });
+});
+
+describe('isUniqueViolation', () => {
+  it('is true for the SQLSTATE 23505', () => {
+    const failure = Object.assign(new Error('duplicate key'), {
+      code: '23505',
+    });
+
+    expect(isUniqueViolation(toDatabaseError(failure))).toBe(true);
+  });
+
+  it('is false for other SQLSTATEs and errors without a code', () => {
+    const other = Object.assign(new Error('not found'), { code: '23503' });
+
+    expect(isUniqueViolation(toDatabaseError(other))).toBe(false);
+    expect(isUniqueViolation(toDatabaseError(new Error('no code')))).toBe(
+      false,
+    );
+    expect(isUniqueViolation('boom')).toBe(false);
+    expect(isUniqueViolation(undefined)).toBe(false);
   });
 });

@@ -19,7 +19,7 @@ describe('PortfolioItem', () => {
     const item = PortfolioItem.create({
       portfolioId: 'portfolio-1',
       assetId: 'asset-1',
-      quantity: Quantity.fromDecimal('0.5')?.value as Quantity,
+      quantity: Quantity.fromDecimal('0.5')?.value,
     });
 
     expect(item.id).toEqual(expect.any(String));
@@ -47,7 +47,7 @@ describe('PortfolioItem', () => {
     const item = PortfolioItem.fromRecord(createRecord());
     jest.setSystemTime(later);
 
-    item.changeQuantity(Quantity.fromDecimal('2')?.value as Quantity);
+    item.changeQuantity(Quantity.fromDecimal('2')?.value);
 
     expect(item.quantity.toString()).toBe('2');
     expect(item.createdAt).toBe(now);

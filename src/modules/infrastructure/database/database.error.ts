@@ -73,6 +73,18 @@ export function toDatabaseError(error: unknown): DatabaseError {
   );
 }
 
+/** SQLSTATE нарушения уникальности: повтор ключа. */
+const UNIQUE_VIOLATION_SQLSTATE = '23505';
+
+/**
+ * Нарушено ограничение уникальности: пара «портфель, ассет» уже существует.
+ * База сообщает об этом ошибкой, а не пустым результатом, поэтому распознаём
+ * её и превращаем в ConflictError на границе хранилища.
+ */
+export function isUniqueViolation(error: unknown): boolean {
+  return errorCode(error) === UNIQUE_VIOLATION_SQLSTATE;
+}
+
 function errorCode(error: unknown): string | undefined {
   if (typeof error !== 'object' || error === null) {
     return undefined;
