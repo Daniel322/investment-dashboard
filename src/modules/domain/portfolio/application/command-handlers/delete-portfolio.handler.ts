@@ -6,11 +6,15 @@ import { NotFoundError } from '@common/errors/not-found.error';
 import { Result } from '@common/utils/result';
 import { IDatabaseConnection } from '@infrastructure/database/database.interface';
 import { Transactional } from '@infrastructure/database/transactional.decorator';
+import { IEventRepository } from '@domain/event/infrastructure/repositories/event.repository.interface';
+import { Quantity } from '@common/value-objects/quantity';
 import type { PortfolioRecord } from '@domain/portfolio/domain/portfolio.record';
-import { IPortfolioRepository } from '@domain/portfolio/infrastructure/repositories/portfolio.repository.interface';
-import { IEventPublisher } from '@domain/event/application/publishers/event.publisher.interface';
-import { DeletePortfolioCommand } from '@domain/portfolio/application/commands/delete-portfolio.cmd';
 import { PortfolioDeletedEvent } from '@domain/portfolio/application/events/portfolio-deleted.event';
+import { PortfolioItemDeletedEvent } from '@domain/portfolio/application/events/portfolio-item.deleted.event';
+import { DeletePortfolioCommand } from '@domain/portfolio/application/commands/delete-portfolio.cmd';
+import { IPortfolioRepository } from '@domain/portfolio/infrastructure/repositories/portfolio.repository.interface';
+import { IPortfolioItemRepository } from '@domain/portfolio/infrastructure/repositories/portfolio-item.repository.interface';
+import { IEventPublisher } from '@domain/event/application/publishers/event.publisher.interface';
 
 @Injectable()
 export class DeletePortfolioCommandHandler implements CommandHandler<
@@ -21,6 +25,10 @@ export class DeletePortfolioCommandHandler implements CommandHandler<
   constructor(
     @Inject(IPortfolioRepository)
     private readonly portfolioRepository: IPortfolioRepository,
+    @Inject(IPortfolioItemRepository)
+    private readonly portfolioItemRepository: IPortfolioItemRepository,
+    @Inject(IEventRepository)
+    private readonly eventRepository: IEventRepository,
     @Inject(IDatabaseConnection)
     private readonly database: IDatabaseConnection,
     @Inject(IEventPublisher)
@@ -40,8 +48,9 @@ export class DeletePortfolioCommandHandler implements CommandHandler<
   }
 
   /**
-   * Берёт блокировку дерева, удаляет баланс без дочерних и пишет событие
-   * portfolio.deleted в одной транзакции.
+   * Берёт блокировку дерева и в одной транзакции удаляет баланс без дочерних:
+   * перед удалением стирает историю каждого элемента и пишет portfolio-item.deleted,
+   * последним — portfolio.deleted.
    */
   @Transactional()
   private async deletePortfolio(
@@ -78,6 +87,37 @@ export class DeletePortfolioCommandHandler implements CommandHandler<
       );
     }
 
+    const items = await this.portfolioItemRepository.findByPortfolio(
+      context,
+      command.id,
+    );
+    if (items.isExceptional()) {
+      return Result.fail(items.exception);
+    }
+
+    for (const item of items.value) {
+      const cleared = await this.eventRepository.deleteByPayload(
+        context,
+        item.id,
+      );
+      if (cleared.isExceptional()) {
+        return Result.fail(cleared.exception);
+      }
+
+      const published = await this.eventPublisher.publish(
+        context,
+        new PortfolioItemDeletedEvent({
+          id: item.id,
+          portfolio_id: item.portfolio_id,
+          asset_id: item.asset_id,
+          quantity: normalizeQuantity(item.quantity),
+        }),
+      );
+      if (published.isExceptional()) {
+        return Result.fail(published.exception);
+      }
+    }
+
     const deleted = await this.portfolioRepository.deleteById(
       context,
       command.id,
@@ -96,4 +136,11 @@ export class DeletePortfolioCommandHandler implements CommandHandler<
 
     return Result.success(found.value);
   }
+}
+
+/** Количество в событиях — строкой без хвостовых нулей, как в ответах API. */
+function normalizeQuantity(quantity: string): string {
+  const parsed = Quantity.fromDecimal(quantity);
+
+  return parsed.isExceptional() ? quantity : parsed.value.toString();
 }

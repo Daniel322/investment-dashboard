@@ -130,6 +130,39 @@ describe('EventRepository', () => {
     });
   });
 
+  describe('deleteByPayload', () => {
+    it('deletes every event of the payload and returns their count', async () => {
+      query.mockResolvedValue(Result.success([{ id: 1 }, { id: 2 }]));
+
+      const result = await repository.deleteByPayload(context, 'asset-1');
+
+      expect(calledSql(query)).toContain('DELETE FROM events');
+      expect(calledSql(query)).toContain('WHERE payload_id = $1');
+      expect(calledParams(query)).toEqual(['asset-1']);
+      expect(result.isSuccess()).toBe(true);
+      expect(result.value).toBe(2);
+    });
+
+    it('returns zero when the payload has no events', async () => {
+      query.mockResolvedValue(Result.success([]));
+
+      const result = await repository.deleteByPayload(context, 'asset-1');
+
+      expect(result.isSuccess()).toBe(true);
+      expect(result.value).toBe(0);
+    });
+
+    it('returns the database error', async () => {
+      const error = new Error('delete failed');
+      query.mockResolvedValue(Result.fail(error));
+
+      const result = await repository.deleteByPayload(context, 'asset-1');
+
+      expect(result.isExceptional()).toBe(true);
+      expect(result.exception).toBe(error);
+    });
+  });
+
   describe('findByPayload', () => {
     it('returns every event of that payload in chronological order', async () => {
       const records = [createRecord(), createRecord({ id: 2 })];

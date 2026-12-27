@@ -20,4 +20,9 @@ export type IEventRepository = {
     context: IContext,
     event: EventRecord['event'],
   ): Promise<Result<EventRecord<T>[], Error>>;
+  /** Стирает события по payload_id и возвращает их количество. */
+  deleteByPayload(
+    context: IContext,
+    payloadId: EventRecord['payload_id'],
+  ): Promise<Result<number, Error>>;
 };

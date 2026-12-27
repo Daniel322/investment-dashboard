@@ -26,6 +26,7 @@ describe('EventPublisher', () => {
         save,
         findByPayload: jest.fn(),
         findByEvent: jest.fn(),
+        deleteByPayload: jest.fn(),
       },
       { emit },
     );

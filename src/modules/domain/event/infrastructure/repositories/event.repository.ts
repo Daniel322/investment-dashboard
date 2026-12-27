@@ -59,6 +59,31 @@ export class EventRepository implements IEventRepository {
     return this.select<T>(context, 'event', event);
   }
 
+  public async deleteByPayload(
+    context: IContext,
+    payloadId: EventRecord['payload_id'],
+  ): Promise<Result<number, Error>> {
+    context.startSection('event.repository.delete-by-payload');
+    try {
+      const result = await this.database.query<{ id: number }>(
+        context,
+        `
+          DELETE FROM events
+          WHERE payload_id = $1
+          RETURNING id
+        `,
+        [payloadId],
+      );
+      if (result.isExceptional()) {
+        return Result.fail(result.exception);
+      }
+
+      return Result.success(result.value.length);
+    } finally {
+      context.endSection('event.repository.delete-by-payload');
+    }
+  }
+
   private async insert<T>(
     context: IContext,
     record: UnsavedEventRecord<T>,
