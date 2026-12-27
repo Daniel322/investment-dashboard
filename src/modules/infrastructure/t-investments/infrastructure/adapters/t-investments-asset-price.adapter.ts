@@ -190,7 +190,9 @@ export class TInvestmentsAssetPriceAdapter implements IAssetPriceAdapter {
     ticker: string,
     instrument: TInvestmentsInstrument,
   ): Promise<Result<Price, Error>> {
-    const bond = await this.service.getBond(context, instrument.figi);
+    const bond = await RETRY.run(() =>
+      this.service.getBond(context, instrument.figi),
+    );
     if (bond.isExceptional()) {
       return Result.fail(bond.exception);
     }
@@ -221,7 +223,7 @@ export class TInvestmentsAssetPriceAdapter implements IAssetPriceAdapter {
       );
     }
 
-    const quote = await this.quote(context, instrument);
+    const quote = await RETRY.run(() => this.quote(context, instrument));
     if (quote.isExceptional()) {
       return Result.fail(quote.exception);
     }

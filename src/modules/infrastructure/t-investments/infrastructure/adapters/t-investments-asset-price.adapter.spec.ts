@@ -333,7 +333,9 @@ describe('TInvestmentsAssetPriceAdapter', () => {
       const result = await adapter.getPrice(context, bond);
 
       expect(result.isExceptional()).toBe(true);
-      expect(result.exception.message).toContain('is not supported');
+      expect(result.exception.message).toBe(
+        'Currency  of RU000A10FJS0 is not supported',
+      );
     });
 
     it('fails when the nominal is not positive', async () => {
@@ -347,7 +349,9 @@ describe('TInvestmentsAssetPriceAdapter', () => {
       const result = await adapter.getPrice(context, bond);
 
       expect(result.isExceptional()).toBe(true);
-      expect(result.exception.message).toContain('nominal');
+      expect(result.exception.message).toBe(
+        'The nominal 0 rub of RU000A10FJS0 is not positive',
+      );
     });
 
     it('fails when the nominal currency differs from the bond currency', async () => {
@@ -361,7 +365,36 @@ describe('TInvestmentsAssetPriceAdapter', () => {
       const result = await adapter.getPrice(context, bond);
 
       expect(result.isExceptional()).toBe(true);
-      expect(result.exception.message).toContain('nominal');
+      expect(result.exception.message).toBe(
+        'The nominal currency usd of RU000A10FJS0 differs from the bond currency RUB',
+      );
+    });
+
+    it('repeats a failed BondBy request when the error is retriable', async () => {
+      getBond
+        .mockResolvedValueOnce(
+          Result.fail(
+            new TInvestmentsError('Failed to get the bond: too many requests', {
+              code: 8,
+              retriable: true,
+            }),
+          ),
+        )
+        .mockResolvedValue(
+          Result.success({
+            instrument: { ...CORPORATE_BOND, currency: 'rub' },
+            nominal: { currency: 'rub', value: '1000' },
+          }),
+        );
+
+      const pending = adapter.getPrice(context, bond);
+      await jest.advanceTimersByTimeAsync(RETRY_DELAY_MS - 1);
+      expect(getBond).toHaveBeenCalledTimes(1);
+
+      const result = await finish(pending);
+
+      expect(getBond).toHaveBeenCalledTimes(2);
+      expect(result.value.minor).toBe(1266);
     });
 
     it('picks the corporate bond in TQCB out of five trading modes', async () => {

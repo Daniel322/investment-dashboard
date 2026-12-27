@@ -519,6 +519,26 @@ describe('TInvestmentsService', () => {
       expect(result.exception.message).toBe('Bond BBG00R4XKV58 has no nominal');
     });
 
+    it('fails when the nominal has no currency', async () => {
+      getBond.mockResolvedValue({
+        instrument: {
+          figi: 'BBG00R4XKV58',
+          ticker: 'RU000A10FJS0',
+          classCode: 'TQCB',
+          instrumentKind: 'INSTRUMENT_TYPE_BOND',
+          currency: 'rub',
+          nominal: { units: '1000', nano: 0 },
+        },
+      });
+
+      const result = await service.getBond(context, 'BBG00R4XKV58');
+
+      expect(result.isExceptional()).toBe(true);
+      expect(result.exception.message).toBe(
+        'Bond BBG00R4XKV58 has no nominal currency',
+      );
+    });
+
     it('returns the T-Invest error', async () => {
       getBond.mockRejectedValue(
         new Error('{"code":30001,"message":"unknown instrument"}'),

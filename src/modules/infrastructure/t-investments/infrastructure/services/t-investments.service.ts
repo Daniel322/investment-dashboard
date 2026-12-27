@@ -179,6 +179,12 @@ export class TInvestmentsService implements OnModuleInit, ITInvestmentsService {
         return Result.fail(new AppError(`Bond ${figi} has no nominal`));
       }
 
+      if (nominal.currency === '') {
+        return Result.fail(
+          new AppError(`Bond ${figi} has no nominal currency`),
+        );
+      }
+
       return Result.success({ instrument, nominal });
     } catch (error) {
       return Result.fail(toTInvestmentsError('get the bond', error));
@@ -353,7 +359,7 @@ function rawInstrument(response: unknown): Record<string, unknown> | undefined {
   >;
 }
 
-/** Номинал облигации: валюта и значение из units/nano; нет номинала — undefined. */
+/** Номинал облигации: значение из units/nano; нет номинала — undefined. */
 function readNominal(
   instrument: unknown,
 ): TInvestmentsBond['nominal'] | undefined {
@@ -368,11 +374,14 @@ function readNominal(
 
   const currency = (nominal as Record<string, unknown>).currency;
   const value = readQuotation(nominal);
-  if (typeof currency !== 'string' || currency === '' || value === undefined) {
+  if (value === undefined) {
     return undefined;
   }
 
-  return { currency, value };
+  return {
+    currency: typeof currency === 'string' ? currency : '',
+    value,
+  };
 }
 
 function readPrice(value: unknown): TInvestmentsPrice | undefined {
