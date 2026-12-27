@@ -2,12 +2,12 @@ import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import { Context } from '@common/context/context';
-import { AssetPriceUpdatedEventHandler } from '../../application/event-handlers/asset-price-updated.handler';
-import { IAssetPriceUpdatedEventHandler } from '../../application/event-handlers/asset-price-updated.handler.provider';
+import { AssetPriceUpdatedEventHandler } from '@domain/asset/application/event-handlers/asset-price-updated.handler';
+import { IAssetPriceUpdatedEventHandler } from '@domain/asset/application/event-handlers/asset-price-updated.handler.provider';
 import {
   ASSET_PRICE_UPDATED_EVENT,
   AssetPriceUpdatedEvent,
-} from '../../application/events/asset-price-updated.event';
+} from '@domain/asset/application/events/asset-price-updated.event';
 
 /**
  * Применяет событие asset.price-updated к цене ассета.

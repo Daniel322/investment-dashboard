@@ -1,7 +1,7 @@
 import { PoolClient } from 'pg';
 import { IContext } from './context.interface';
-import { AppError } from '../errors/app.error';
-import { Result } from '../utils/result';
+import { AppError } from '@common/errors/app.error';
+import { Result } from '@common/utils/result';
 
 type Section = {
   start: Date;

@@ -1,4 +1,4 @@
-import { AppError } from '../errors/app.error';
+import { AppError } from '@common/errors/app.error';
 import { Slug } from './slug';
 
 describe('Slug', () => {

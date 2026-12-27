@@ -8,8 +8,8 @@ import {
   ITInvestmentsService,
   TInvestmentsInstrument,
   TInvestmentsInstrumentShort,
-} from '../../application/t-investments.service.interface';
-import { TInvestmentsError } from '../services/t-investments.error';
+} from '@infrastructure/t-investments/application/t-investments.service.interface';
+import { TInvestmentsError } from '@infrastructure/t-investments/infrastructure/services/t-investments.error';
 import { TInvestmentsAssetPriceAdapter } from './t-investments-asset-price.adapter';
 
 describe('TInvestmentsAssetPriceAdapter', () => {

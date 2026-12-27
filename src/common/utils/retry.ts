@@ -1,4 +1,4 @@
-import { isRetriable } from '../errors/app.error';
+import { isRetriable } from '@common/errors/app.error';
 import { Result } from './result';
 
 const DEFAULT_ATTEMPTS = 3;

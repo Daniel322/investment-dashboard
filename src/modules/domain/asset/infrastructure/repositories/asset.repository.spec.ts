@@ -5,9 +5,9 @@ import { IDatabaseConnection } from '@infrastructure/database/database.interface
 import {
   AssetSort,
   EAssetSortField,
-} from '../../application/queries/asset-sort';
-import { AssetRecord } from '../../domain/asset.record';
-import { EAssetType } from '../../domain/e-asset-type';
+} from '@domain/asset/application/queries/asset-sort';
+import { AssetRecord } from '@domain/asset/domain/asset.record';
+import { EAssetType } from '@domain/asset/domain/e-asset-type';
 import { AssetRepository } from './asset.repository';
 
 describe('AssetRepository', () => {

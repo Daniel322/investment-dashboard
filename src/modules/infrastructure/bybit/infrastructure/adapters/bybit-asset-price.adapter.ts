@@ -7,7 +7,7 @@ import { Slug } from '@common/value-objects/slug';
 import { IAssetPriceAdapter } from '@application/investment-providers/application/asset-price.adapter.interface';
 import { AssetRecord } from '@domain/asset/domain/asset.record';
 import { EAssetType } from '@domain/asset/domain/e-asset-type';
-import { IBybitService } from '../../application/bybit.service.interface';
+import { IBybitService } from '@infrastructure/bybit/application/bybit.service.interface';
 
 /** Повторяет только то, что сама ошибка пометила как повторяемой: так работает Bybit. */
 const RETRY = new Retry({ attempts: 3, delayMs: 1_000 });

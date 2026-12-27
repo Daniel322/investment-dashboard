@@ -12,7 +12,7 @@ import { EAssetType } from '@domain/asset/domain/e-asset-type';
 import { IAssetRepository } from '@domain/asset/infrastructure/repositories/asset.repository.interface';
 import { IEventPublisher } from '@domain/event/application/publishers/event.publisher.interface';
 import { Event } from '@domain/event/domain/event.model';
-import { UpdateAssetPricesCommand } from '../commands/update-asset-prices.cmd';
+import { UpdateAssetPricesCommand } from '@application/scheduler/application/commands/update-asset-prices.cmd';
 import { UpdateAssetPricesCommandHandler } from './update-asset-prices.handler';
 
 describe('UpdateAssetPricesCommandHandler', () => {

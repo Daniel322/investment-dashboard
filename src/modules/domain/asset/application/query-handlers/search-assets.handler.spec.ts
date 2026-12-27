@@ -7,7 +7,7 @@ import {
 import { AssetRecord } from '@domain/asset/domain/asset.record';
 import { EAssetType } from '@domain/asset/domain/e-asset-type';
 import { IAssetRepository } from '@domain/asset/infrastructure/repositories/asset.repository.interface';
-import { SearchAssetsQuery } from '../queries/search-assets.query';
+import { SearchAssetsQuery } from '@domain/asset/application/queries/search-assets.query';
 import { SearchAssetsQueryHandler } from './search-assets.handler';
 
 describe('SearchAssetsQueryHandler', () => {

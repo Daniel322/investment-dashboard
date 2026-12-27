@@ -9,7 +9,7 @@ import {
   BybitAccountBalance,
   BybitBalance,
   IBybitService,
-} from '../../application/bybit.service.interface';
+} from '@infrastructure/bybit/application/bybit.service.interface';
 
 const BALANCE_CURRENCY = 'USD';
 const HTTP_OK = 200;

@@ -1,4 +1,4 @@
-import { Event } from '../../domain/event.model';
+import { Event } from '@domain/event/domain/event.model';
 
 export const IEventBus = Symbol('IEventBus');
 

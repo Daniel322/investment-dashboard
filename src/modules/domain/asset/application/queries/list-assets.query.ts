@@ -1,5 +1,5 @@
 import { AssetSort } from './asset-sort';
-import { EAssetType } from '../../domain/e-asset-type';
+import { EAssetType } from '@domain/asset/domain/e-asset-type';
 
 /** Страница списка ассетов, возможно только одного типа. */
 export class ListAssetsQuery {

@@ -6,7 +6,7 @@ import { IDatabaseConnection } from '@infrastructure/database/database.interface
 import { AssetRecord } from '@domain/asset/domain/asset.record';
 import { EAssetType } from '@domain/asset/domain/e-asset-type';
 import { IAssetRepository } from '@domain/asset/infrastructure/repositories/asset.repository.interface';
-import { AssetPriceUpdatedEvent } from '../events/asset-price-updated.event';
+import { AssetPriceUpdatedEvent } from '@domain/asset/application/events/asset-price-updated.event';
 import { AssetPriceUpdatedEventHandler } from './asset-price-updated.handler';
 
 describe('AssetPriceUpdatedEventHandler', () => {

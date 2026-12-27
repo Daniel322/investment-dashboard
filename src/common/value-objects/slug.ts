@@ -1,5 +1,5 @@
-import { AppError } from '../errors/app.error';
-import { Result } from '../utils/result';
+import { AppError } from '@common/errors/app.error';
+import { Result } from '@common/utils/result';
 
 const MAX_LENGTH = 100;
 const DEFAULT_QUOTE = 'USDT';

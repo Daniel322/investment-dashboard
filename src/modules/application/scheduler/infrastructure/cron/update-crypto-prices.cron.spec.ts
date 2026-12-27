@@ -7,9 +7,9 @@ import { EAssetType } from '@domain/asset/domain/e-asset-type';
 import {
   UpdateAssetPricesCommandHandler,
   UpdateAssetPricesResult,
-} from '../../application/command-handlers/update-asset-prices.handler';
-import { IUpdateAssetPricesCommandHandler } from '../../application/command-handlers/update-asset-prices.handler.provider';
-import { UpdateAssetPricesCommand } from '../../application/commands/update-asset-prices.cmd';
+} from '@application/scheduler/application/command-handlers/update-asset-prices.handler';
+import { IUpdateAssetPricesCommandHandler } from '@application/scheduler/application/command-handlers/update-asset-prices.handler.provider';
+import { UpdateAssetPricesCommand } from '@application/scheduler/application/commands/update-asset-prices.cmd';
 import { UpdateCryptoPricesCron } from './update-crypto-prices.cron';
 
 describe('UpdateCryptoPricesCron', () => {
