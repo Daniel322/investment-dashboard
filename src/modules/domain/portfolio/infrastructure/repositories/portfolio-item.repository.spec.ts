@@ -2,7 +2,7 @@ import { IContext } from '@common/context/context.interface';
 import { AppError } from '@common/errors/app.error';
 import { Result } from '@common/utils/result';
 import { IDatabaseConnection } from '@infrastructure/database/database.interface';
-import { PortfolioItemRecord } from '../../domain/portfolio-item.record';
+import { PortfolioItemRecord } from '@domain/portfolio/domain/portfolio-item.record';
 import { PortfolioItemRepository } from './portfolio-item.repository';
 
 describe('PortfolioItemRepository', () => {

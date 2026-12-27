@@ -8,8 +8,8 @@ import { IPortfolioRepository } from '@domain/portfolio/infrastructure/repositor
 import { PortfolioItemRecord } from '@domain/portfolio/domain/portfolio-item.record';
 import { IPortfolioItemRepository } from '@domain/portfolio/infrastructure/repositories/portfolio-item.repository.interface';
 import { IEventPublisher } from '@domain/event/application/publishers/event.publisher.interface';
-import { PortfolioItemDeletedEvent } from '../events/portfolio-item.deleted.event';
-import { DeletePortfolioItemCommand } from '../commands/delete-portfolio-item.cmd';
+import { PortfolioItemDeletedEvent } from '@domain/portfolio/application/events/portfolio-item.deleted.event';
+import { DeletePortfolioItemCommand } from '@domain/portfolio/application/commands/delete-portfolio-item.cmd';
 import { DeletePortfolioItemCommandHandler } from './delete-portfolio-item.handler';
 
 describe('DeletePortfolioItemCommandHandler', () => {

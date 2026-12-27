@@ -9,8 +9,8 @@ import { PortfolioItemRecord } from '@domain/portfolio/domain/portfolio-item.rec
 import { IPortfolioRepository } from '@domain/portfolio/infrastructure/repositories/portfolio.repository.interface';
 import { IPortfolioItemRepository } from '@domain/portfolio/infrastructure/repositories/portfolio-item.repository.interface';
 import { IEventPublisher } from '@domain/event/application/publishers/event.publisher.interface';
-import { DeletePortfolioCommand } from '../commands/delete-portfolio.cmd';
-import { PortfolioDeletedEvent } from '../events/portfolio-deleted.event';
+import { DeletePortfolioCommand } from '@domain/portfolio/application/commands/delete-portfolio.cmd';
+import { PortfolioDeletedEvent } from '@domain/portfolio/application/events/portfolio-deleted.event';
 import { DeletePortfolioCommandHandler } from './delete-portfolio.handler';
 
 describe('DeletePortfolioCommandHandler', () => {

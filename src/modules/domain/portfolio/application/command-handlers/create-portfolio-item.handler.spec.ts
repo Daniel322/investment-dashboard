@@ -14,8 +14,8 @@ import { PortfolioRecord } from '@domain/portfolio/domain/portfolio.record';
 import { IPortfolioRepository } from '@domain/portfolio/infrastructure/repositories/portfolio.repository.interface';
 import { IPortfolioItemRepository } from '@domain/portfolio/infrastructure/repositories/portfolio-item.repository.interface';
 import { IEventPublisher } from '@domain/event/application/publishers/event.publisher.interface';
-import { PortfolioItemCreatedEvent } from '../events/portfolio-item.created.event';
-import { CreatePortfolioItemCommand } from '../commands/create-portfolio-item.cmd';
+import { PortfolioItemCreatedEvent } from '@domain/portfolio/application/events/portfolio-item.created.event';
+import { CreatePortfolioItemCommand } from '@domain/portfolio/application/commands/create-portfolio-item.cmd';
 import { CreatePortfolioItemCommandHandler } from './create-portfolio-item.handler';
 
 const now = new Date('2024-06-01T00:00:00.000Z');

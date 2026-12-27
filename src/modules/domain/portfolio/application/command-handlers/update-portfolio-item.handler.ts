@@ -13,8 +13,8 @@ import { PortfolioItem } from '@domain/portfolio/domain/portfolio-item.model';
 import { IPortfolioRepository } from '@domain/portfolio/infrastructure/repositories/portfolio.repository.interface';
 import { IPortfolioItemRepository } from '@domain/portfolio/infrastructure/repositories/portfolio-item.repository.interface';
 import { IEventPublisher } from '@domain/event/application/publishers/event.publisher.interface';
-import { PortfolioItemUpdatedEvent } from '../events/portfolio-item.updated.event';
-import { UpdatePortfolioItemCommand } from '../commands/update-portfolio-item.cmd';
+import { PortfolioItemUpdatedEvent } from '@domain/portfolio/application/events/portfolio-item.updated.event';
+import { UpdatePortfolioItemCommand } from '@domain/portfolio/application/commands/update-portfolio-item.cmd';
 
 @Injectable()
 export class UpdatePortfolioItemCommandHandler implements CommandHandler<

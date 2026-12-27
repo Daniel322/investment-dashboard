@@ -5,21 +5,21 @@ import { IEventPublisher } from '@domain/event/application/publishers/event.publ
 import { IEventRepository } from '@domain/event/infrastructure/repositories/event.repository.interface';
 import { EventModule } from '@domain/event/event.module';
 import { AssetModule } from '@domain/asset/asset.module';
-import { ICreatePortfolioCommandHandler } from './application/command-handlers/create-portfolio.handler.provider';
-import { ICreatePortfolioItemCommandHandler } from './application/command-handlers/create-portfolio-item.handler.provider';
-import { IDeletePortfolioCommandHandler } from './application/command-handlers/delete-portfolio.handler.provider';
-import { IDeletePortfolioItemCommandHandler } from './application/command-handlers/delete-portfolio-item.handler.provider';
-import { IUpdatePortfolioCommandHandler } from './application/command-handlers/update-portfolio.handler.provider';
-import { IUpdatePortfolioItemCommandHandler } from './application/command-handlers/update-portfolio-item.handler.provider';
-import { IGetPortfolioQueryHandler } from './application/query-handlers/get-portfolio.handler.provider';
-import { IGetPortfolioItemQueryHandler } from './application/query-handlers/get-portfolio-item.handler.provider';
-import { IGetPortfolioTreeQueryHandler } from './application/query-handlers/get-portfolio-tree.handler.provider';
-import { IListPortfoliosQueryHandler } from './application/query-handlers/list-portfolios.handler.provider';
-import { IListPortfolioItemsQueryHandler } from './application/query-handlers/list-portfolio-items.handler.provider';
-import { IPortfolioRepository } from './infrastructure/repositories/portfolio.repository.interface';
-import { IPortfolioItemRepository } from './infrastructure/repositories/portfolio-item.repository.interface';
-import { PortfolioController } from './infrastructure/controllers/portfolio.controller';
-import { PortfolioItemController } from './infrastructure/controllers/portfolio-item.controller';
+import { ICreatePortfolioCommandHandler } from '@domain/portfolio/application/command-handlers/create-portfolio.handler.provider';
+import { ICreatePortfolioItemCommandHandler } from '@domain/portfolio/application/command-handlers/create-portfolio-item.handler.provider';
+import { IDeletePortfolioCommandHandler } from '@domain/portfolio/application/command-handlers/delete-portfolio.handler.provider';
+import { IDeletePortfolioItemCommandHandler } from '@domain/portfolio/application/command-handlers/delete-portfolio-item.handler.provider';
+import { IUpdatePortfolioCommandHandler } from '@domain/portfolio/application/command-handlers/update-portfolio.handler.provider';
+import { IUpdatePortfolioItemCommandHandler } from '@domain/portfolio/application/command-handlers/update-portfolio-item.handler.provider';
+import { IGetPortfolioQueryHandler } from '@domain/portfolio/application/query-handlers/get-portfolio.handler.provider';
+import { IGetPortfolioItemQueryHandler } from '@domain/portfolio/application/query-handlers/get-portfolio-item.handler.provider';
+import { IGetPortfolioTreeQueryHandler } from '@domain/portfolio/application/query-handlers/get-portfolio-tree.handler.provider';
+import { IListPortfoliosQueryHandler } from '@domain/portfolio/application/query-handlers/list-portfolios.handler.provider';
+import { IListPortfolioItemsQueryHandler } from '@domain/portfolio/application/query-handlers/list-portfolio-items.handler.provider';
+import { IPortfolioRepository } from '@domain/portfolio/infrastructure/repositories/portfolio.repository.interface';
+import { IPortfolioItemRepository } from '@domain/portfolio/infrastructure/repositories/portfolio-item.repository.interface';
+import { PortfolioController } from '@domain/portfolio/infrastructure/controllers/portfolio.controller';
+import { PortfolioItemController } from '@domain/portfolio/infrastructure/controllers/portfolio-item.controller';
 import { PortfolioModule } from './portfolio.module';
 
 // Пакет @nestjs/config собран как ESM и не загружается в Jest.

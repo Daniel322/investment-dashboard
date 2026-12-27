@@ -15,8 +15,8 @@ import { PortfolioItem } from '@domain/portfolio/domain/portfolio-item.model';
 import { IPortfolioRepository } from '@domain/portfolio/infrastructure/repositories/portfolio.repository.interface';
 import { IPortfolioItemRepository } from '@domain/portfolio/infrastructure/repositories/portfolio-item.repository.interface';
 import { IEventPublisher } from '@domain/event/application/publishers/event.publisher.interface';
-import { PortfolioItemCreatedEvent } from '../events/portfolio-item.created.event';
-import { CreatePortfolioItemCommand } from '../commands/create-portfolio-item.cmd';
+import { PortfolioItemCreatedEvent } from '@domain/portfolio/application/events/portfolio-item.created.event';
+import { CreatePortfolioItemCommand } from '@domain/portfolio/application/commands/create-portfolio-item.cmd';
 
 @Injectable()
 export class CreatePortfolioItemCommandHandler implements CommandHandler<

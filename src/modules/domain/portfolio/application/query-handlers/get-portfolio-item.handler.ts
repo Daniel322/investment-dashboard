@@ -6,7 +6,7 @@ import { Result } from '@common/utils/result';
 import { PortfolioItemRecord } from '@domain/portfolio/domain/portfolio-item.record';
 import { IPortfolioRepository } from '@domain/portfolio/infrastructure/repositories/portfolio.repository.interface';
 import { IPortfolioItemRepository } from '@domain/portfolio/infrastructure/repositories/portfolio-item.repository.interface';
-import { GetPortfolioItemQuery } from '../queries/get-portfolio-item.query';
+import { GetPortfolioItemQuery } from '@domain/portfolio/application/queries/get-portfolio-item.query';
 
 @Injectable()
 export class GetPortfolioItemQueryHandler implements QueryHandler<

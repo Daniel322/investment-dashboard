@@ -12,8 +12,8 @@ import { IPortfolioRepository } from '@domain/portfolio/infrastructure/repositor
 import { PortfolioItemRecord } from '@domain/portfolio/domain/portfolio-item.record';
 import { IPortfolioItemRepository } from '@domain/portfolio/infrastructure/repositories/portfolio-item.repository.interface';
 import { IEventPublisher } from '@domain/event/application/publishers/event.publisher.interface';
-import { PortfolioItemUpdatedEvent } from '../events/portfolio-item.updated.event';
-import { UpdatePortfolioItemCommand } from '../commands/update-portfolio-item.cmd';
+import { PortfolioItemUpdatedEvent } from '@domain/portfolio/application/events/portfolio-item.updated.event';
+import { UpdatePortfolioItemCommand } from '@domain/portfolio/application/commands/update-portfolio-item.cmd';
 import { UpdatePortfolioItemCommandHandler } from './update-portfolio-item.handler';
 
 const now = new Date('2024-06-01T00:00:00.000Z');

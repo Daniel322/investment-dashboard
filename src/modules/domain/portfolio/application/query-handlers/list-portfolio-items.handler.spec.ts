@@ -4,7 +4,7 @@ import { Result } from '@common/utils/result';
 import { PortfolioItemRecord } from '@domain/portfolio/domain/portfolio-item.record';
 import { IPortfolioRepository } from '@domain/portfolio/infrastructure/repositories/portfolio.repository.interface';
 import { IPortfolioItemRepository } from '@domain/portfolio/infrastructure/repositories/portfolio-item.repository.interface';
-import { ListPortfolioItemsQuery } from '../queries/list-portfolio-items.query';
+import { ListPortfolioItemsQuery } from '@domain/portfolio/application/queries/list-portfolio-items.query';
 import { ListPortfolioItemsQueryHandler } from './list-portfolio-items.handler';
 
 describe('ListPortfolioItemsQueryHandler', () => {

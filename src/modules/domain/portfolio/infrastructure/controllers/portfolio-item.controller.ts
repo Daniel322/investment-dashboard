@@ -34,8 +34,8 @@ import { GetPortfolioItemQueryHandler } from '@domain/portfolio/application/quer
 import { IGetPortfolioItemQueryHandler } from '@domain/portfolio/application/query-handlers/get-portfolio-item.handler.provider';
 import { ListPortfolioItemsQueryHandler } from '@domain/portfolio/application/query-handlers/list-portfolio-items.handler';
 import { IListPortfolioItemsQueryHandler } from '@domain/portfolio/application/query-handlers/list-portfolio-items.handler.provider';
-import { CreatePortfolioItemDto } from './dto/create-portfolio-item.dto';
-import { UpdatePortfolioItemDto } from './dto/update-portfolio-item.dto';
+import { CreatePortfolioItemDto } from '@domain/portfolio/infrastructure/controllers/dto/create-portfolio-item.dto';
+import { UpdatePortfolioItemDto } from '@domain/portfolio/infrastructure/controllers/dto/update-portfolio-item.dto';
 
 type PortfolioItemResponse = Omit<PortfolioItemRecord, 'quantity'> & {
   quantity: string;
