@@ -8,19 +8,18 @@ import { plainToInstance } from 'class-transformer';
 import { Result } from '@common/utils/result';
 import { ConflictError } from '@common/errors/conflict.error';
 import { NotFoundError } from '@common/errors/not-found.error';
-import { PortfolioItemRecord } from '../../domain/portfolio-item.record';
-import { DeletePortfolioItemCommand } from '../../application/commands/delete-portfolio-item.cmd';
-import { UpdatePortfolioItemCommand } from '../../application/commands/update-portfolio-item.cmd';
-import { CreatePortfolioItemCommandHandler } from '../../application/command-handlers/create-portfolio-item.handler';
-import { DeletePortfolioItemCommandHandler } from '../../application/command-handlers/delete-portfolio-item.handler';
-import { UpdatePortfolioItemCommandHandler } from '../../application/command-handlers/update-portfolio-item.handler';
-import { GetPortfolioItemQuery } from '../../application/queries/get-portfolio-item.query';
-import { ListPortfolioItemsQuery } from '../../application/queries/list-portfolio-items.query';
-import { GetPortfolioItemQueryHandler } from '../../application/query-handlers/get-portfolio-item.handler';
-import { ListPortfolioItemsQueryHandler } from '../../application/query-handlers/list-portfolio-items.handler';
+import { PortfolioItemRecord } from '@domain/portfolio/domain/portfolio-item.record';
+import { DeletePortfolioItemCommand } from '@domain/portfolio/application/commands/delete-portfolio-item.cmd';
+import { CreatePortfolioItemCommandHandler } from '@domain/portfolio/application/command-handlers/create-portfolio-item.handler';
+import { DeletePortfolioItemCommandHandler } from '@domain/portfolio/application/command-handlers/delete-portfolio-item.handler';
+import { UpdatePortfolioItemCommandHandler } from '@domain/portfolio/application/command-handlers/update-portfolio-item.handler';
+import { GetPortfolioItemQuery } from '@domain/portfolio/application/queries/get-portfolio-item.query';
+import { ListPortfolioItemsQuery } from '@domain/portfolio/application/queries/list-portfolio-items.query';
+import { GetPortfolioItemQueryHandler } from '@domain/portfolio/application/query-handlers/get-portfolio-item.handler';
+import { ListPortfolioItemsQueryHandler } from '@domain/portfolio/application/query-handlers/list-portfolio-items.handler';
 import { PortfolioItemController } from './portfolio-item.controller';
-import { CreatePortfolioItemDto } from './dto/create-portfolio-item.dto';
-import { UpdatePortfolioItemDto } from './dto/update-portfolio-item.dto';
+import { CreatePortfolioItemDto } from '@domain/portfolio/infrastructure/controllers/dto/create-portfolio-item.dto';
+import { UpdatePortfolioItemDto } from '@domain/portfolio/infrastructure/controllers/dto/update-portfolio-item.dto';
 
 const PORTFOLIO_ID = '01890a5d-ac96-774b-bcce-b302099a8057';
 
@@ -145,13 +144,8 @@ describe('PortfolioItemController', () => {
 
       const [context, command] = updateItem.mock.calls[0] ?? [];
       expect(context?.requestId).toBe('request-1');
-      expect(command).toEqual(
-        new UpdatePortfolioItemCommand(
-          PORTFOLIO_ID,
-          'item-1',
-          expect.objectContaining({}),
-        ),
-      );
+      expect(command.portfolioId).toBe(PORTFOLIO_ID);
+      expect(command.id).toBe('item-1');
       expect(command.quantity?.toString()).toBe('2');
     });
 

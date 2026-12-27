@@ -2,6 +2,10 @@ import Decimal from 'decimal.js';
 import { AppError } from '@common/errors/app.error';
 import { Result } from '@common/utils/result';
 
+/** Точность колонки numeric(36, 18): 18 знаков до запятой и 18 после. */
+const MAX_INTEGER_DIGITS = 18;
+const MAX_FRACTION_DIGITS = 18;
+
 /**
  * Количество актива с точной десятичной арифметикой.
  *
@@ -26,11 +30,20 @@ export class Quantity {
       return Result.fail(new AppError(`Invalid quantity: ${input}`));
     }
 
-    if (!value.isFinite()) {
+    if (
+      !value.isFinite() ||
+      this.integerDigits(value) > MAX_INTEGER_DIGITS ||
+      value.dp() > MAX_FRACTION_DIGITS
+    ) {
       return Result.fail(new AppError(`Invalid quantity: ${input}`));
     }
 
     return Result.success(new Quantity(value));
+  }
+
+  private static integerDigits(value: Decimal): number {
+    const integer = value.trunc().toFixed();
+    return integer.replace('-', '').replace('.', '').length;
   }
 
   /** Больше нуля: хранение нуля и отрицательных количеств запрещено схемой. */

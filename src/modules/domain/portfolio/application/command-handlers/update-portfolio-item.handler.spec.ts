@@ -23,7 +23,10 @@ describe('UpdatePortfolioItemCommandHandler', () => {
 
   let portfolioFindById: jest.MockedFunction<IPortfolioRepository['findById']>;
   let assetFindById: jest.MockedFunction<IAssetRepository['findById']>;
-  let itemFindById: jest.MockedFunction<IPortfolioItemRepository['findById']>;
+  let itemFindByIdForUpdate: jest.MockedFunction<
+    IPortfolioItemRepository['findByIdForUpdate']
+  >;
+  let itemLockTree: jest.MockedFunction<IPortfolioRepository['lockTree']>;
   let save: jest.MockedFunction<IPortfolioItemRepository['save']>;
   let publish: jest.MockedFunction<IEventPublisher['publish']>;
   let startTransaction: jest.MockedFunction<
@@ -45,7 +48,10 @@ describe('UpdatePortfolioItemCommandHandler', () => {
       .fn()
       .mockResolvedValue(Result.success(createPortfolio()));
     assetFindById = jest.fn().mockResolvedValue(Result.success(createAsset()));
-    itemFindById = jest.fn().mockResolvedValue(Result.success(createItem()));
+    itemFindByIdForUpdate = jest
+      .fn()
+      .mockResolvedValue(Result.success(createItem()));
+    itemLockTree = jest.fn().mockResolvedValue(Result.success());
     save = jest.fn().mockResolvedValue(Result.success(createItemRecord()));
     publish = jest.fn().mockResolvedValue(Result.success({ id: 1 }));
     startTransaction = jest.fn().mockResolvedValue(Result.success());
@@ -53,9 +59,12 @@ describe('UpdatePortfolioItemCommandHandler', () => {
     rollbackTransaction = jest.fn().mockResolvedValue(Result.success());
 
     handler = new UpdatePortfolioItemCommandHandler(
-      portfolioFake({ findById: portfolioFindById }),
+      portfolioFake({
+        findById: portfolioFindById,
+        lockTree: itemLockTree,
+      }),
       assetFake({ findById: assetFindById }),
-      itemFake({ findById: itemFindById, save }),
+      itemFake({ findByIdForUpdate: itemFindByIdForUpdate, save }),
       databaseFake({
         startTransaction,
         commitTransaction,
@@ -81,7 +90,7 @@ describe('UpdatePortfolioItemCommandHandler', () => {
 
     expect(startTransaction).toHaveBeenCalledWith(context);
     expect(portfolioFindById).toHaveBeenCalledWith(context, 'portfolio-1');
-    expect(itemFindById).toHaveBeenCalledWith(context, 'item-1');
+    expect(itemFindByIdForUpdate).toHaveBeenCalledWith(context, 'item-1');
     expect(assetFindById).toHaveBeenCalledWith(context, 'asset-1');
     expect(save).toHaveBeenCalledWith(
       context,
@@ -114,15 +123,18 @@ describe('UpdatePortfolioItemCommandHandler', () => {
     });
     expect(commitTransaction).toHaveBeenCalledWith(context);
     expect(rollbackTransaction).not.toHaveBeenCalled();
-    expect(callOrder(portfolioFindById)).toBeLessThan(callOrder(itemFindById));
-    expect(callOrder(itemFindById)).toBeLessThan(callOrder(save));
+    expect(callOrder(itemLockTree)).toBeLessThan(callOrder(portfolioFindById));
+    expect(callOrder(portfolioFindById)).toBeLessThan(
+      callOrder(itemFindByIdForUpdate),
+    );
+    expect(callOrder(itemFindByIdForUpdate)).toBeLessThan(callOrder(save));
     expect(callOrder(save)).toBeLessThan(callOrder(publish));
     expect(callOrder(publish)).toBeLessThan(callOrder(commitTransaction));
     expect(result.isSuccess()).toBe(true);
   });
 
   it('writes a negative delta when the quantity decreases', async () => {
-    itemFindById.mockResolvedValue(
+    itemFindByIdForUpdate.mockResolvedValue(
       Result.success(createItem({ quantity: '2' })),
     );
 
@@ -145,7 +157,7 @@ describe('UpdatePortfolioItemCommandHandler', () => {
 
     const result = await handler.handle(context, createCommand());
 
-    expect(itemFindById).not.toHaveBeenCalled();
+    expect(itemFindByIdForUpdate).not.toHaveBeenCalled();
     expect(save).not.toHaveBeenCalled();
     expect(publish).not.toHaveBeenCalled();
     expect(rollbackTransaction).toHaveBeenCalledWith(context);
@@ -156,7 +168,7 @@ describe('UpdatePortfolioItemCommandHandler', () => {
   });
 
   it('returns 404 and rolls back when the item does not exist', async () => {
-    itemFindById.mockResolvedValue(Result.success(undefined));
+    itemFindByIdForUpdate.mockResolvedValue(Result.success(undefined));
 
     const result = await handler.handle(context, createCommand());
 
@@ -171,7 +183,7 @@ describe('UpdatePortfolioItemCommandHandler', () => {
   });
 
   it('returns 404 and rolls back when the item belongs to another portfolio', async () => {
-    itemFindById.mockResolvedValue(
+    itemFindByIdForUpdate.mockResolvedValue(
       Result.success(createItem({ portfolio_id: 'portfolio-2' })),
     );
 
@@ -207,13 +219,48 @@ describe('UpdatePortfolioItemCommandHandler', () => {
     );
 
     expect(startTransaction).not.toHaveBeenCalled();
-    expect(itemFindById).not.toHaveBeenCalled();
+    expect(itemFindByIdForUpdate).not.toHaveBeenCalled();
     expect(save).not.toHaveBeenCalled();
     expect(publish).not.toHaveBeenCalled();
     expect(result.isExceptional()).toBe(true);
     expect(result.exception).toEqual(
       new AppError('Portfolio item quantity must be positive'),
     );
+  });
+
+  it('reads quantity_before from the locked row, not a stale snapshot', async () => {
+    itemFindByIdForUpdate.mockResolvedValue(
+      Result.success(createItem({ quantity: '2' })),
+    );
+
+    await handler.handle(
+      context,
+      new UpdatePortfolioItemCommand('portfolio-1', 'item-1', quantity('3')),
+    );
+
+    expect(publishedEvent(publish).toRecord().data).toEqual(
+      expect.objectContaining({
+        quantity_before: '2',
+        quantity_after: '3',
+        quantity_delta: '1',
+      }),
+    );
+  });
+
+  it('rolls back when the tree lock cannot be taken', async () => {
+    const error = new Error('lock failed');
+    itemLockTree.mockResolvedValue(Result.fail(error));
+
+    const result = await handler.handle(context, createCommand());
+
+    expect(portfolioFindById).not.toHaveBeenCalled();
+    expect(itemFindByIdForUpdate).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
+    expect(publish).not.toHaveBeenCalled();
+    expect(rollbackTransaction).toHaveBeenCalledWith(context);
+    expect(commitTransaction).not.toHaveBeenCalled();
+    expect(result.isExceptional()).toBe(true);
+    expect(result.exception).toBe(error);
   });
 
   it('rolls back when the item cannot be saved', async () => {
@@ -285,6 +332,7 @@ function itemFake(
   return {
     save: jest.fn(),
     findById: jest.fn(),
+    findByIdForUpdate: jest.fn(),
     findByPortfolio: jest.fn(),
     deleteById: jest.fn(),
     ...methods,

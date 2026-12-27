@@ -86,6 +86,16 @@ export class PortfolioItemRepository implements IPortfolioItemRepository {
     return Result.success(result.value[0]);
   }
 
+  public async findByIdForUpdate(
+    context: IContext,
+    id: PortfolioItemRecord['id'],
+  ): Promise<Result<PortfolioItemRecord | undefined, Error>> {
+    const result = await this.selectById(context, id, true);
+    if (result.isExceptional()) return Result.fail(result.exception);
+
+    return Result.success(result.value[0]);
+  }
+
   public async findByPortfolio(
     context: IContext,
     portfolioId: PortfolioItemRecord['portfolio_id'],

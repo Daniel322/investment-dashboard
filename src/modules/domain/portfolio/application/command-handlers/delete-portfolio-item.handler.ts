@@ -6,6 +6,7 @@ import { Result } from '@common/utils/result';
 import { IDatabaseConnection } from '@infrastructure/database/database.interface';
 import { Transactional } from '@infrastructure/database/transactional.decorator';
 import { IEventRepository } from '@domain/event/infrastructure/repositories/event.repository.interface';
+import { Quantity } from '@common/value-objects/quantity';
 import type { PortfolioItemRecord } from '@domain/portfolio/domain/portfolio-item.record';
 import { IPortfolioRepository } from '@domain/portfolio/infrastructure/repositories/portfolio.repository.interface';
 import { IPortfolioItemRepository } from '@domain/portfolio/infrastructure/repositories/portfolio-item.repository.interface';
@@ -45,14 +46,20 @@ export class DeletePortfolioItemCommandHandler implements CommandHandler<
   }
 
   /**
-   * Стирает строку, затем прежние события элемента, после чего пишет
-   * portfolio-item.deleted — всё в одной транзакции.
+   * Берёт блокировку дерева, читает элемент под блокировкой строки, стирает
+   * строку и его прежние события, после чего пишет portfolio-item.deleted —
+   * всё в одной транзакции.
    */
   @Transactional()
   private async deleteItem(
     context: IContext,
     command: DeletePortfolioItemCommand,
   ): Promise<Result<PortfolioItemRecord, Error>> {
+    const locked = await this.portfolioRepository.lockTree(context);
+    if (locked.isExceptional()) {
+      return Result.fail(locked.exception);
+    }
+
     const portfolio = await this.portfolioRepository.findById(
       context,
       command.portfolioId,
@@ -67,7 +74,7 @@ export class DeletePortfolioItemCommandHandler implements CommandHandler<
       );
     }
 
-    const found = await this.portfolioItemRepository.findById(
+    const found = await this.portfolioItemRepository.findByIdForUpdate(
       context,
       command.id,
     );
@@ -107,7 +114,7 @@ export class DeletePortfolioItemCommandHandler implements CommandHandler<
         id: item.id,
         portfolio_id: item.portfolio_id,
         asset_id: item.asset_id,
-        quantity: item.quantity,
+        quantity: normalizeQuantity(item.quantity),
       }),
     );
     if (published.isExceptional()) {
@@ -116,4 +123,11 @@ export class DeletePortfolioItemCommandHandler implements CommandHandler<
 
     return Result.success(item);
   }
+}
+
+/** Количество в событиях — строкой без хвостовых нулей, как в ответах API. */
+function normalizeQuantity(quantity: string): string {
+  const parsed = Quantity.fromDecimal(quantity);
+
+  return parsed.isExceptional() ? quantity : parsed.value.toString();
 }

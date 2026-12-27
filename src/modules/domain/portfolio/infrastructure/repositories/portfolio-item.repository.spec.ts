@@ -149,6 +149,42 @@ describe('PortfolioItemRepository', () => {
     });
   });
 
+  describe('findByIdForUpdate', () => {
+    it('locks and returns the record', async () => {
+      const record = createRecord();
+      query.mockResolvedValue(Result.success([record]));
+
+      const result = await repository.findByIdForUpdate(context, 'item-1');
+
+      expect(calledSql(query)).toContain('WHERE id = $1');
+      expect(calledSql(query).indexOf('FOR UPDATE')).toBeGreaterThan(
+        calledSql(query).indexOf('WHERE'),
+      );
+      expect(calledParams(query)).toEqual(['item-1']);
+      expect(result.isSuccess()).toBe(true);
+      expect(result.value).toEqual(record);
+    });
+
+    it('returns an empty result when the item does not exist', async () => {
+      query.mockResolvedValue(Result.success([]));
+
+      const result = await repository.findByIdForUpdate(context, 'missing');
+
+      expect(result.isSuccess()).toBe(true);
+      expect(result.value).toBeUndefined();
+    });
+
+    it('returns the database error', async () => {
+      const error = new Error('select failed');
+      query.mockResolvedValue(Result.fail(error));
+
+      const result = await repository.findByIdForUpdate(context, 'item-1');
+
+      expect(result.isExceptional()).toBe(true);
+      expect(result.exception).toBe(error);
+    });
+  });
+
   describe('findByPortfolio', () => {
     it('returns the items of the portfolio ordered by creation', async () => {
       const records = [

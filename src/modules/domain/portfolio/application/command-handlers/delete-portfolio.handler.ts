@@ -7,6 +7,7 @@ import { Result } from '@common/utils/result';
 import { IDatabaseConnection } from '@infrastructure/database/database.interface';
 import { Transactional } from '@infrastructure/database/transactional.decorator';
 import { IEventRepository } from '@domain/event/infrastructure/repositories/event.repository.interface';
+import { Quantity } from '@common/value-objects/quantity';
 import type { PortfolioRecord } from '@domain/portfolio/domain/portfolio.record';
 import { PortfolioDeletedEvent } from '@domain/portfolio/application/events/portfolio-deleted.event';
 import { PortfolioItemDeletedEvent } from '@domain/portfolio/application/events/portfolio-item.deleted.event';
@@ -109,7 +110,7 @@ export class DeletePortfolioCommandHandler implements CommandHandler<
           id: item.id,
           portfolio_id: item.portfolio_id,
           asset_id: item.asset_id,
-          quantity: item.quantity,
+          quantity: normalizeQuantity(item.quantity),
         }),
       );
       if (published.isExceptional()) {
@@ -135,4 +136,11 @@ export class DeletePortfolioCommandHandler implements CommandHandler<
 
     return Result.success(found.value);
   }
+}
+
+/** Количество в событиях — строкой без хвостовых нулей, как в ответах API. */
+function normalizeQuantity(quantity: string): string {
+  const parsed = Quantity.fromDecimal(quantity);
+
+  return parsed.isExceptional() ? quantity : parsed.value.toString();
 }

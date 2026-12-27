@@ -56,14 +56,19 @@ export class CreatePortfolioItemCommandHandler implements CommandHandler<
   }
 
   /**
-   * Проверяет портфель и ассет, сохраняет элемент и событие
-   * portfolio-item.created в одной транзакции.
+   * Берёт блокировку дерева, проверяет портфель и ассет, сохраняет элемент
+   * и событие portfolio-item.created в одной транзакции.
    */
   @Transactional()
   private async createItem(
     context: IContext,
     command: CreatePortfolioItemCommand,
   ): Promise<Result<PortfolioItemRecord, Error>> {
+    const locked = await this.portfolioRepository.lockTree(context);
+    if (locked.isExceptional()) {
+      return Result.fail(locked.exception);
+    }
+
     const portfolio = await this.portfolioRepository.findById(
       context,
       command.portfolioId,

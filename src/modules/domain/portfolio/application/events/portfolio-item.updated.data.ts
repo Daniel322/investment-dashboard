@@ -11,6 +11,6 @@ export type PortfolioItemUpdatedData = {
   quantity_after: string;
   quantity_delta: string;
   price: number;
-  price_source: 'user' | 'market';
+  price_source: 'market';
   price_updated_at: Date;
 };

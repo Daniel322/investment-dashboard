@@ -54,14 +54,20 @@ export class UpdatePortfolioItemCommandHandler implements CommandHandler<
   }
 
   /**
-   * Проверяет портфель и элемент, сохраняет новое количество и событие
-   * portfolio-item.updated с рыночной ценой в одной транзакции.
+   * Берёт блокировку дерева, читает элемент под блокировкой строки и
+   * сохраняет новое количество с событием portfolio-item.updated (рыночная
+   * цена) в одной транзакции.
    */
   @Transactional()
   private async updateItem(
     context: IContext,
     command: UpdatePortfolioItemCommand,
   ): Promise<Result<PortfolioItemRecord, Error>> {
+    const locked = await this.portfolioRepository.lockTree(context);
+    if (locked.isExceptional()) {
+      return Result.fail(locked.exception);
+    }
+
     const portfolio = await this.portfolioRepository.findById(
       context,
       command.portfolioId,
@@ -76,7 +82,7 @@ export class UpdatePortfolioItemCommandHandler implements CommandHandler<
       );
     }
 
-    const found = await this.portfolioItemRepository.findById(
+    const found = await this.portfolioItemRepository.findByIdForUpdate(
       context,
       command.id,
     );

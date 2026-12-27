@@ -17,7 +17,10 @@ describe('DeletePortfolioItemCommandHandler', () => {
   const now = new Date('2024-06-01T00:00:00.000Z');
 
   let portfolioFindById: jest.MockedFunction<IPortfolioRepository['findById']>;
-  let itemFindById: jest.MockedFunction<IPortfolioItemRepository['findById']>;
+  let itemFindByIdForUpdate: jest.MockedFunction<
+    IPortfolioItemRepository['findByIdForUpdate']
+  >;
+  let itemLockTree: jest.MockedFunction<IPortfolioRepository['lockTree']>;
   let deleteById: jest.MockedFunction<IPortfolioItemRepository['deleteById']>;
   let deleteByPayload: jest.MockedFunction<IEventRepository['deleteByPayload']>;
   let publish: jest.MockedFunction<IEventPublisher['publish']>;
@@ -39,7 +42,10 @@ describe('DeletePortfolioItemCommandHandler', () => {
     portfolioFindById = jest
       .fn()
       .mockResolvedValue(Result.success(createPortfolio()));
-    itemFindById = jest.fn().mockResolvedValue(Result.success(createItem()));
+    itemFindByIdForUpdate = jest
+      .fn()
+      .mockResolvedValue(Result.success(createItem()));
+    itemLockTree = jest.fn().mockResolvedValue(Result.success());
     deleteById = jest.fn().mockResolvedValue(Result.success(createItem()));
     deleteByPayload = jest.fn().mockResolvedValue(Result.success(2));
     publish = jest.fn().mockResolvedValue(Result.success({ id: 1 }));
@@ -48,8 +54,8 @@ describe('DeletePortfolioItemCommandHandler', () => {
     rollbackTransaction = jest.fn().mockResolvedValue(Result.success());
 
     handler = new DeletePortfolioItemCommandHandler(
-      portfolioFake({ findById: portfolioFindById }),
-      itemFake({ findById: itemFindById, deleteById }),
+      portfolioFake({ findById: portfolioFindById, lockTree: itemLockTree }),
+      itemFake({ findByIdForUpdate: itemFindByIdForUpdate, deleteById }),
       eventFake({ deleteByPayload }),
       databaseFake({
         startTransaction,
@@ -72,7 +78,7 @@ describe('DeletePortfolioItemCommandHandler', () => {
 
     expect(startTransaction).toHaveBeenCalledWith(context);
     expect(portfolioFindById).toHaveBeenCalledWith(context, 'portfolio-1');
-    expect(itemFindById).toHaveBeenCalledWith(context, 'item-1');
+    expect(itemFindByIdForUpdate).toHaveBeenCalledWith(context, 'item-1');
     expect(deleteById).toHaveBeenCalledWith(context, 'item-1');
     expect(deleteByPayload).toHaveBeenCalledWith(context, 'item-1');
     expect(publishedEvent(publish).toRecord()).toEqual({
@@ -90,8 +96,13 @@ describe('DeletePortfolioItemCommandHandler', () => {
     });
     expect(commitTransaction).toHaveBeenCalledWith(context);
     expect(rollbackTransaction).not.toHaveBeenCalled();
-    expect(callOrder(portfolioFindById)).toBeLessThan(callOrder(itemFindById));
-    expect(callOrder(itemFindById)).toBeLessThan(callOrder(deleteById));
+    expect(callOrder(itemLockTree)).toBeLessThan(callOrder(portfolioFindById));
+    expect(callOrder(portfolioFindById)).toBeLessThan(
+      callOrder(itemFindByIdForUpdate),
+    );
+    expect(callOrder(itemFindByIdForUpdate)).toBeLessThan(
+      callOrder(deleteById),
+    );
     expect(callOrder(deleteById)).toBeLessThan(callOrder(deleteByPayload));
     expect(callOrder(deleteByPayload)).toBeLessThan(callOrder(publish));
     expect(callOrder(publish)).toBeLessThan(callOrder(commitTransaction));
@@ -104,7 +115,7 @@ describe('DeletePortfolioItemCommandHandler', () => {
 
     const result = await handler.handle(context, createCommand());
 
-    expect(itemFindById).not.toHaveBeenCalled();
+    expect(itemFindByIdForUpdate).not.toHaveBeenCalled();
     expect(deleteById).not.toHaveBeenCalled();
     expect(deleteByPayload).not.toHaveBeenCalled();
     expect(publish).not.toHaveBeenCalled();
@@ -117,7 +128,7 @@ describe('DeletePortfolioItemCommandHandler', () => {
   });
 
   it('returns 404 and rolls back when the item does not exist', async () => {
-    itemFindById.mockResolvedValue(Result.success(undefined));
+    itemFindByIdForUpdate.mockResolvedValue(Result.success(undefined));
 
     const result = await handler.handle(context, createCommand());
 
@@ -132,7 +143,7 @@ describe('DeletePortfolioItemCommandHandler', () => {
   });
 
   it('returns 404 and rolls back when the item belongs to another portfolio', async () => {
-    itemFindById.mockResolvedValue(
+    itemFindByIdForUpdate.mockResolvedValue(
       Result.success(createItem({ portfolio_id: 'portfolio-2' })),
     );
 
@@ -146,6 +157,23 @@ describe('DeletePortfolioItemCommandHandler', () => {
     expect(result.exception).toEqual(
       new NotFoundError('Portfolio item item-1 not found'),
     );
+  });
+
+  it('rolls back when the tree lock cannot be taken', async () => {
+    const error = new Error('lock failed');
+    itemLockTree.mockResolvedValue(Result.fail(error));
+
+    const result = await handler.handle(context, createCommand());
+
+    expect(portfolioFindById).not.toHaveBeenCalled();
+    expect(itemFindByIdForUpdate).not.toHaveBeenCalled();
+    expect(deleteById).not.toHaveBeenCalled();
+    expect(deleteByPayload).not.toHaveBeenCalled();
+    expect(publish).not.toHaveBeenCalled();
+    expect(rollbackTransaction).toHaveBeenCalledWith(context);
+    expect(commitTransaction).not.toHaveBeenCalled();
+    expect(result.isExceptional()).toBe(true);
+    expect(result.exception).toBe(error);
   });
 
   it('rolls back when the row cannot be deleted', async () => {
@@ -217,6 +245,7 @@ function itemFake(
   return {
     save: jest.fn(),
     findById: jest.fn(),
+    findByIdForUpdate: jest.fn(),
     findByPortfolio: jest.fn(),
     deleteById: jest.fn(),
     ...methods,

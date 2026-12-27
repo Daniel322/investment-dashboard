@@ -24,6 +24,7 @@ describe('CreatePortfolioItemCommandHandler', () => {
   const context = createContext();
 
   let portfolioFindById: jest.MockedFunction<IPortfolioRepository['findById']>;
+  let itemLockTree: jest.MockedFunction<IPortfolioRepository['lockTree']>;
   let assetFindById: jest.MockedFunction<IAssetRepository['findById']>;
   let save: jest.MockedFunction<IPortfolioItemRepository['save']>;
   let publish: jest.MockedFunction<IEventPublisher['publish']>;
@@ -45,6 +46,7 @@ describe('CreatePortfolioItemCommandHandler', () => {
     portfolioFindById = jest
       .fn()
       .mockResolvedValue(Result.success(createPortfolio()));
+    itemLockTree = jest.fn().mockResolvedValue(Result.success());
     assetFindById = jest.fn().mockResolvedValue(Result.success(createAsset()));
     save = jest.fn().mockResolvedValue(Result.success(createItemRecord()));
     publish = jest.fn().mockResolvedValue(Result.success({ id: 1 }));
@@ -53,7 +55,7 @@ describe('CreatePortfolioItemCommandHandler', () => {
     rollbackTransaction = jest.fn().mockResolvedValue(Result.success());
 
     handler = new CreatePortfolioItemCommandHandler(
-      portfolioFake({ findById: portfolioFindById }),
+      portfolioFake({ findById: portfolioFindById, lockTree: itemLockTree }),
       assetFake({ findById: assetFindById }),
       itemFake({ save }),
       databaseFake({
@@ -113,6 +115,7 @@ describe('CreatePortfolioItemCommandHandler', () => {
     });
     expect(commitTransaction).toHaveBeenCalledWith(context);
     expect(rollbackTransaction).not.toHaveBeenCalled();
+    expect(callOrder(itemLockTree)).toBeLessThan(callOrder(portfolioFindById));
     expect(callOrder(portfolioFindById)).toBeLessThan(callOrder(save));
     expect(callOrder(assetFindById)).toBeLessThan(callOrder(save));
     expect(callOrder(save)).toBeLessThan(callOrder(publish));
@@ -138,6 +141,22 @@ describe('CreatePortfolioItemCommandHandler', () => {
       }),
     );
     expect(event.data).not.toHaveProperty('purchased_at');
+  });
+
+  it('takes the tree lock first and rolls back when it fails', async () => {
+    const error = new Error('lock failed');
+    itemLockTree.mockResolvedValue(Result.fail(error));
+
+    const result = await handler.handle(context, createCommand());
+
+    expect(portfolioFindById).not.toHaveBeenCalled();
+    expect(assetFindById).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
+    expect(publish).not.toHaveBeenCalled();
+    expect(rollbackTransaction).toHaveBeenCalledWith(context);
+    expect(commitTransaction).not.toHaveBeenCalled();
+    expect(result.isExceptional()).toBe(true);
+    expect(result.exception).toBe(error);
   });
 
   it('returns 404 and rolls back when the portfolio does not exist', async () => {
@@ -283,6 +302,7 @@ function itemFake(
   return {
     save: jest.fn(),
     findById: jest.fn(),
+    findByIdForUpdate: jest.fn(),
     findByPortfolio: jest.fn(),
     deleteById: jest.fn(),
     ...methods,

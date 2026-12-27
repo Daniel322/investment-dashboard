@@ -1,6 +1,6 @@
 import { IContext } from '@common/context/context.interface';
 import { Result } from '@common/utils/result';
-import { PortfolioItemRecord } from '../../domain/portfolio-item.record';
+import { PortfolioItemRecord } from '@domain/portfolio/domain/portfolio-item.record';
 
 export const IPortfolioItemRepository = Symbol('IPortfolioItemRepository');
 
@@ -10,6 +10,11 @@ export type IPortfolioItemRepository = {
     record: PortfolioItemRecord,
   ): Promise<Result<PortfolioItemRecord, Error>>;
   findById(
+    context: IContext,
+    id: PortfolioItemRecord['id'],
+  ): Promise<Result<PortfolioItemRecord | undefined, Error>>;
+  /** Читает элемент под блокировкой строки: мутирующие обработчики защищают так состояние от гонок. */
+  findByIdForUpdate(
     context: IContext,
     id: PortfolioItemRecord['id'],
   ): Promise<Result<PortfolioItemRecord | undefined, Error>>;

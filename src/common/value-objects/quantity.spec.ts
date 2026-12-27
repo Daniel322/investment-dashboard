@@ -14,11 +14,21 @@ describe('Quantity', () => {
       ['a whitespace string', '   '],
       ['a non-numeric string', 'abc'],
       ['a partial number', '1.5.5'],
+      ['an integer part above 18 digits', '1000000000000000000'],
+      ['a fraction above 18 digits', '0.1000000000000000001'],
     ])('rejects %s', (_case, input) => {
       const quantity = Quantity.fromDecimal(input);
 
       expect(quantity.isExceptional()).toBe(true);
       expect(quantity.exception?.message).toBe(`Invalid quantity: ${input}`);
+    });
+
+    it('accepts 36 significant digits as numeric(36,18) stores them', () => {
+      const quantity = Quantity.fromDecimal(
+        '999999999999999999.999999999999999999',
+      );
+
+      expect(quantity.isSuccess()).toBe(true);
     });
   });
 
