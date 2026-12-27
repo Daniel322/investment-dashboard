@@ -34,7 +34,7 @@ describe('TInvestmentsController over HTTP', () => {
     findInstruments = jest.fn().mockResolvedValue(Result.success([sber]));
     getPrice = jest
       .fn()
-      .mockResolvedValue(Result.success(Price.fromMinor(357)));
+      .mockResolvedValue(Result.success(Price.fromMinor(357000000)));
     jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     const moduleRef = await Test.createTestingModule({
       controllers: [TInvestmentsController],
@@ -115,6 +115,18 @@ describe('TInvestmentsController over HTTP', () => {
       expect(getPrice.mock.calls[0]?.[1]).toMatchObject({
         slug: 'ru000a10fjs0',
         type: EAssetType.Bond,
+      });
+    });
+
+    it('passes the cash type', async () => {
+      await request(app.getHttpServer())
+        .get('/api/v1/mod/t-investments/prices/rub?type=cash')
+        .expect(200)
+        .expect({ ticker: 'RUB', type: 'cash', price: '3.57' });
+
+      expect(getPrice.mock.calls[0]?.[1]).toMatchObject({
+        slug: 'rub',
+        type: EAssetType.Cash,
       });
     });
 

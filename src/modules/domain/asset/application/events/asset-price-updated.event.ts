@@ -6,7 +6,7 @@ export const ASSET_PRICE_UPDATED_EVENT = 'asset.price-updated';
 
 export type AssetPriceUpdatedData = {
   id: string;
-  /** Цена в USD, целые центы (1/100 USD). */
+  /** Цена в USD, целые единицы 1e-8 USD. */
   price: number;
 };
 

@@ -5,12 +5,15 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Pool, PoolClient } from 'pg';
+import { Pool, PoolClient, types } from 'pg';
 import { IContext } from '@common/context/context.interface';
 import { AppError } from '@common/errors/app.error';
 import { Result } from '@common/utils/result';
 import { toDatabaseError } from './database.error';
 import { IDatabaseConnection } from './database.interface';
+
+// pg отдаёт int8 строкой: цены в 1e-8 USD и id событий читаются числами.
+types.setTypeParser(20, (value) => Number.parseInt(value, 10));
 
 @Injectable()
 export class DatabaseConnection

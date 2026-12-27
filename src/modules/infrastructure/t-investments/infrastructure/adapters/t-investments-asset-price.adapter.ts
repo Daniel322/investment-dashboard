@@ -49,6 +49,11 @@ const DOLLAR_MARKET: Market = {
   classes: ['CETS'],
 };
 
+const EURO_MARKET: Market = {
+  types: ['INSTRUMENT_TYPE_CURRENCY'],
+  classes: ['CETS'],
+};
+
 /**
  * Золото на валютном рынке Мосбиржи: пара к рублю. Слаг ассета типа Gold не
  * используется — инструмент всегда этот.
@@ -81,6 +86,13 @@ const PRIMARY_FIGI_PREFIX = 'BBG';
 const USD = 'USD';
 const RUB = 'RUB';
 
+/** Тикер курса евро к рублю; запасной — второй режим торгов. */
+const EUR_TICKER = 'EUR000UTSTOM';
+const EUR_FALLBACK_TICKER = 'EUR_RUB__TOM';
+
+/** Наличные, которые обслуживает адаптер: слаг ассета — код валюты. */
+const CASH_CURRENCIES = new Set(['usd', 'eur', 'rub']);
+
 /**
  * Цена ассета с рынка Т-Инвестиций.
  *
@@ -100,6 +112,7 @@ export class TInvestmentsAssetPriceAdapter implements IAssetPriceAdapter {
     EAssetType.Stock,
     EAssetType.Gold,
     EAssetType.Bond,
+    EAssetType.Cash,
   ];
 
   private readonly logger = new Logger(TInvestmentsAssetPriceAdapter.name);
@@ -120,6 +133,14 @@ export class TInvestmentsAssetPriceAdapter implements IAssetPriceAdapter {
     Promise<Result<Decimal, Error>>
   >();
 
+  /**
+   * Курс евро к доллару на проход: кэш устроен как у курса доллара.
+   */
+  private readonly euroRates = new WeakMap<
+    IContext,
+    Promise<Result<Decimal, Error>>
+  >();
+
   constructor(
     @Inject(ITInvestmentsService)
     private readonly service: ITInvestmentsService,
@@ -131,6 +152,10 @@ export class TInvestmentsAssetPriceAdapter implements IAssetPriceAdapter {
   ): Promise<Result<Price, Error>> {
     context.startSection('t-investments-asset-price.adapter.get-price');
     try {
+      if (asset.type === EAssetType.Cash) {
+        return await this.cashPrice(context, asset.slug);
+      }
+
       const market = MARKETS[asset.type];
       if (market === undefined) {
         return Result.fail(
@@ -327,6 +352,79 @@ export class TInvestmentsAssetPriceAdapter implements IAssetPriceAdapter {
     return instrument;
   }
 
+  /**
+   * Курс наличных к доллару: слаг ассета задаёт валюту. Доллар — всегда 1,
+   * без запросов; рубль — единица, делённая на курс доллара; евро — курс евро,
+   * делённый на курс доллара. Курсы запрашиваются один раз на проход.
+   */
+  private async cashPrice(
+    context: IContext,
+    slug: string,
+  ): Promise<Result<Price, Error>> {
+    const currency = slug.toLowerCase();
+    if (!CASH_CURRENCIES.has(currency)) {
+      return Result.fail(
+        new AppError(`Cash currency ${slug} is not served by T-Investments`),
+      );
+    }
+
+    if (currency === 'usd') {
+      return toPrice(new Decimal(1));
+    }
+
+    if (currency === 'rub') {
+      const rate = await this.usdRate(context);
+      return rate.isExceptional()
+        ? Result.fail(rate.exception)
+        : toPrice(new Decimal(1).div(rate.value));
+    }
+
+    const rate = await this.euroRate(context);
+    return rate.isExceptional()
+      ? Result.fail(rate.exception)
+      : toPrice(rate.value);
+  }
+
+  /** Курс евро к доллару на проход: первый вызов запрашивает, остальные ждут. */
+  private euroRate(context: IContext): Promise<Result<Decimal, Error>> {
+    let rate = this.euroRates.get(context);
+    if (rate === undefined) {
+      rate = this.fetchEuroRate(context);
+      this.euroRates.set(context, rate);
+    }
+
+    return rate;
+  }
+
+  /** Курс евро: котировка евро к рублю, делённая на курс доллара. */
+  private async fetchEuroRate(
+    context: IContext,
+  ): Promise<Result<Decimal, Error>> {
+    for (const ticker of [EUR_TICKER, EUR_FALLBACK_TICKER]) {
+      const resolved = await this.resolve(context, ticker, EURO_MARKET);
+      if (resolved.isExceptional()) {
+        continue;
+      }
+
+      const quote = await this.quote(context, resolved.value);
+      if (quote.isExceptional()) {
+        continue;
+      }
+
+      const euro = new Decimal(quote.value.price);
+      const dollar = await this.usdRate(context);
+      if (dollar.isExceptional()) {
+        return Result.fail(dollar.exception);
+      }
+
+      return dollar.value.isZero()
+        ? Result.fail(new AppError('USD rate is zero'))
+        : Result.success(euro.div(dollar.value));
+    }
+
+    return Result.fail(new AppError('EUR rate is not available'));
+  }
+
   /** Последняя цена инструмента, а если сделок давно не было — цена закрытия. */
   private async quote(
     context: IContext,
@@ -364,13 +462,11 @@ export class TInvestmentsAssetPriceAdapter implements IAssetPriceAdapter {
       return toPrice(amount);
     }
 
-    // Пересчёт округляется до центов: в таком виде цена и хранится.
+    // Точностью ведает Price: деление отдаётся как есть, без округления.
     const rate = await this.usdRate(context);
     return rate.isExceptional()
       ? Result.fail(rate.exception)
-      : toPrice(
-          amount.div(rate.value).toDecimalPlaces(2, Decimal.ROUND_HALF_UP),
-        );
+      : toPrice(amount.div(rate.value));
   }
 
   /** Курс доллара на проход: первый вызок запрашивает, остальные ждут тот же запрос. */

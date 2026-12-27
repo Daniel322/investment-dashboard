@@ -14,7 +14,7 @@ describe('AssetPriceUpdatedEvent', () => {
     jest.useRealTimers();
   });
 
-  it('builds asset.price-updated with the asset id and price in cents', () => {
+  it('builds asset.price-updated with the asset id and price in 1e-8 USD units', () => {
     const event = new AssetPriceUpdatedEvent(
       'asset-1',
       Price.fromDecimal('975.43').value,
@@ -26,7 +26,7 @@ describe('AssetPriceUpdatedEvent', () => {
       event: 'asset.price-updated',
       type: 'asset',
       payload_id: 'asset-1',
-      data: { id: 'asset-1', price: 97543 },
+      data: { id: 'asset-1', price: 97543000000 },
       created_at: now,
     });
   });

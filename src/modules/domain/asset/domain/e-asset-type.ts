@@ -3,7 +3,6 @@ export enum EAssetType {
   Stock = 'stock',
   Cash = 'cash',
   Deposit = 'deposit',
-  Usd = 'usd',
   Gold = 'gold',
   Bond = 'bond',
 }

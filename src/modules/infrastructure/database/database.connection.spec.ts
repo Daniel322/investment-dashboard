@@ -1,5 +1,5 @@
 import { ConfigService } from '@nestjs/config';
-import { Pool, PoolClient } from 'pg';
+import { Pool, PoolClient, types } from 'pg';
 import { Context } from '@common/context/context';
 import { AppError } from '@common/errors/app.error';
 import { Result } from '@common/utils/result';
@@ -8,6 +8,7 @@ import { DatabaseError } from './database.error';
 
 jest.mock('pg', () => ({
   Pool: jest.fn(),
+  types: { setTypeParser: jest.fn() },
 }));
 
 jest.mock('@nestjs/config', () => ({
@@ -24,6 +25,20 @@ describe('DatabaseConnection', () => {
     client = { query: jest.fn(), release: jest.fn() };
     (Pool as unknown as jest.Mock).mockImplementation(() => pool);
     connection = new DatabaseConnection(createConfig());
+  });
+
+  describe('int8 parsing', () => {
+    it('configures int8 (OID 20) to parse into a number', () => {
+      const setTypeParser = types.setTypeParser as unknown as jest.Mock;
+      const calls = setTypeParser.mock.calls as unknown as Array<
+        [number, (value: string) => number]
+      >;
+
+      expect(setTypeParser).toHaveBeenCalledWith(20, expect.any(Function));
+
+      const parser = calls.find(([oid]) => oid === 20)?.[1];
+      expect(parser?.('9754321000000')).toBe(9754321000000);
+    });
   });
 
   describe('query', () => {

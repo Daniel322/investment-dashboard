@@ -109,7 +109,7 @@ describe('BybitService', () => {
         symbol: 'BTCUSDT',
       });
       expect(result.isSuccess()).toBe(true);
-      expect(result.value.minor).toBe(9754321);
+      expect(result.value.minor).toBe(9754321000000);
       expect(result.value.toString()).toBe('97543.21');
     });
 
@@ -307,16 +307,16 @@ describe('BybitService', () => {
       });
       expect(result.isSuccess()).toBe(true);
       expect(result.value.currency).toBe('USD');
-      expect(result.value.total.minor).toBe(345050);
+      expect(result.value.total.minor).toBe(345050000000);
       expect(result.value.total.toString()).toBe('3450.5');
       expect(result.value.funding.equity.toString()).toBe('1000.5');
       expect(result.value.funding.coins).toHaveLength(1);
       expect(result.value.funding.coins[0]?.coin).toBe('USDT');
       expect(result.value.funding.coins[0]?.equity.toString()).toBe('1000.5');
-      expect(result.value.trading.equity.minor).toBe(200000);
-      expect(result.value.trading.coins[0]?.equity.minor).toBe(2);
-      expect(result.value.earn.equity.minor).toBe(30000);
-      expect(result.value.copyTrading.equity.minor).toBe(15000);
+      expect(result.value.trading.equity.minor).toBe(200000000000);
+      expect(result.value.trading.coins[0]?.equity.minor).toBe(2000000);
+      expect(result.value.earn.equity.minor).toBe(30000000000);
+      expect(result.value.copyTrading.equity.minor).toBe(15000000000);
     });
 
     it('returns empty accounts that bybit did not report', async () => {

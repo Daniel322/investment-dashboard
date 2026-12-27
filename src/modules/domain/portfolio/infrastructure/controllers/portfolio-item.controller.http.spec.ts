@@ -102,7 +102,7 @@ describe('PortfolioItemController over HTTP', () => {
       expect(context.requestId).toBe('request-1');
       expect(command.portfolioId).toBe(PORTFOLIO_ID);
       expect(command.quantity.toString()).toBe('0.5');
-      expect(command.price?.minor).toBe(10050);
+      expect(command.price?.minor).toBe(10050000000);
       expect(command.purchasedAt?.toISOString()).toBe(
         '2024-01-15T12:00:00.000Z',
       );
