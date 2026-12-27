@@ -547,6 +547,20 @@ describe('TInvestmentsAssetPriceAdapter', () => {
       );
       expect(findInstrument).not.toHaveBeenCalled();
     });
+
+    it('accepts the currency slug in any case', async () => {
+      const result = await adapter.getPrice(
+        context,
+        createAsset('RUB', EAssetType.Cash),
+      );
+
+      expect(findInstrument).toHaveBeenCalledWith(
+        context,
+        'USD000UTSTOM',
+        'CETS',
+      );
+      expect(result.value.minor).toBe(1250000);
+    });
   });
 
   it('takes the close price when there is no last price', async () => {

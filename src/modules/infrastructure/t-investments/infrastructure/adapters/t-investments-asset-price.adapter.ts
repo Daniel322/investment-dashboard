@@ -361,17 +361,18 @@ export class TInvestmentsAssetPriceAdapter implements IAssetPriceAdapter {
     context: IContext,
     slug: string,
   ): Promise<Result<Price, Error>> {
-    if (!CASH_CURRENCIES.has(slug)) {
+    const currency = slug.toLowerCase();
+    if (!CASH_CURRENCIES.has(currency)) {
       return Result.fail(
         new AppError(`Cash currency ${slug} is not served by T-Investments`),
       );
     }
 
-    if (slug === 'usd') {
+    if (currency === 'usd') {
       return toPrice(new Decimal(1));
     }
 
-    if (slug === 'rub') {
+    if (currency === 'rub') {
       const rate = await this.usdRate(context);
       return rate.isExceptional()
         ? Result.fail(rate.exception)

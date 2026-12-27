@@ -20,7 +20,7 @@ describe('PortfolioItemUpdatedEvent', () => {
       quantity_before: '0.5',
       quantity_after: '1',
       quantity_delta: '0.5',
-      price: 10050,
+      price: 10050000000,
       price_source: 'market' as const,
       price_updated_at: now,
     };

@@ -5,7 +5,7 @@ export type AssetRecord = {
   name: string;
   slug: string;
   type: EAssetType;
-  price: number; // Цена в USD, целые центы (1/100 USD)
+  price: number; // Цена в USD, целые единицы 1e-8 USD
   rate: number;
   created_at: Date;
   updated_at: Date;
