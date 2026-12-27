@@ -106,6 +106,18 @@ describe('TInvestmentsController over HTTP', () => {
       });
     });
 
+    it('passes the bond type', async () => {
+      await request(app.getHttpServer())
+        .get('/api/v1/mod/t-investments/prices/ru000a10fjs0?type=bond')
+        .expect(200)
+        .expect({ ticker: 'RU000A10FJS0', type: 'bond', price: '3.57' });
+
+      expect(getPrice.mock.calls[0]?.[1]).toMatchObject({
+        slug: 'ru000a10fjs0',
+        type: EAssetType.Bond,
+      });
+    });
+
     it('rejects a type the adapter does not serve with 400', async () => {
       await request(app.getHttpServer())
         .get('/api/v1/mod/t-investments/prices/btc?type=crypto')

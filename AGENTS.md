@@ -38,8 +38,8 @@ NestJS 11 + TypeScript REST-сервис: собирает цены инвест
 
 ## Цены
 
-- Поток: кроны `update-crypto-prices` и `update-stock-prices` (раз в 5 минут, UTC) → `UpdateAssetPricesCommandHandler` → адаптер по `EAssetType` → событие `asset.price-updated` → обновление `assets.price`.
-- Адаптеры (`IAssetPriceAdapter`), по одному на тип: Bybit — `Crypto` (спот-пара `<SLUG>USDT`), Т-Инвестиции — `Stock` и `Gold`, номинал 1 USD — `Cash`. Для `Deposit` и `Usd` адаптера нет; расписание обновляет `Crypto` и `Stock`, джоба для `Gold` пока нет. Адаптер Т-Инвестиций запрашивает курс доллара один раз на контекст, поэтому тик обходится в N + 1 запрос.
+- Поток: кроны `update-crypto-prices`, `update-stock-prices` и `update-bond-prices` (раз в 5 минут, UTC; общий тик — в базовом классе `update-asset-prices.cron.ts`) → `UpdateAssetPricesCommandHandler` → адаптер по `EAssetType` → событие `asset.price-updated` → обновление `assets.price`.
+- Адаптеры (`IAssetPriceAdapter`), по одному на тип: Bybit — `Crypto` (спот-пара `<SLUG>USDT`), Т-Инвестиции — `Stock`, `Gold` и `Bond`, номинал 1 USD — `Cash`. Для `Deposit` и `Usd` адаптера нет; у `Gold` адаптер есть, но джобы для него пока нет — цена золота по расписанию не обновляется. Адаптер Т-Инвестиций запрашивает курс доллара один раз на контекст, поэтому тик обходится в N + 1 запрос. Облигации: слаг — ISIN в нижнем регистре, котировка идёт в процентах от номинала и умножается на номинал из `BondBy` (запрашивается на каждой цене, без кэша), цена — чистая, без НКД; инструмент ищется в TQCB, у ОФЗ — TQOB, валюта в поиске пустая и берётся из `BondBy`; FIGI найденного инструмента держится в памяти до перезапуска.
 - Новый источник цены: адаптер в модуле провайдера с экспортированным токеном, токен — в `inject` файла `asset-price-adapters.provider.ts`, модуль — в импорт `InvestmentProvidersModule`. Второй адаптер на тот же тип роняет приложение при старте.
 - T-Invest API подписан корнем Минцифры: `trustRussianRootCa()` добавляет его в доверие всего процесса и требует Node.js 24.5+.
 

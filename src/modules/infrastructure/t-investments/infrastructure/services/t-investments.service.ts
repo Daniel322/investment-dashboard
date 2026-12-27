@@ -7,6 +7,7 @@ import { Result } from '@common/utils/result';
 import {
   ITInvestmentsService,
   TInvestInstrumentType,
+  TInvestmentsBond,
   TInvestmentsInstrument,
   TInvestmentsInstrumentShort,
   TInvestmentsPrice,
@@ -151,6 +152,47 @@ export class TInvestmentsService implements OnModuleInit, ITInvestmentsService {
     }
   }
 
+  public async getBond(
+    context: IContext,
+    figi: string,
+  ): Promise<Result<TInvestmentsBond, Error>> {
+    context.startSection('t-investments.service.get-bond');
+    try {
+      const response = await this.call('get the bond', () =>
+        this.rest.instrumentsServiceBondBy({
+          idType: 'INSTRUMENT_ID_TYPE_FIGI',
+          classCode: '',
+          id: figi,
+        }),
+      );
+      const instrument = readInstrument(response);
+      if (instrument === undefined) {
+        return Result.fail(
+          new AppError(
+            `Unexpected response of T-Invest API to get the bond ${figi}`,
+          ),
+        );
+      }
+
+      const nominal = readNominal(rawInstrument(response));
+      if (nominal === undefined) {
+        return Result.fail(new AppError(`Bond ${figi} has no nominal`));
+      }
+
+      if (nominal.currency === '') {
+        return Result.fail(
+          new AppError(`Bond ${figi} has no nominal currency`),
+        );
+      }
+
+      return Result.success({ instrument, nominal });
+    } catch (error) {
+      return Result.fail(toTInvestmentsError('get the bond', error));
+    } finally {
+      context.endSection('t-investments.service.get-bond');
+    }
+  }
+
   public async getLastPrices(
     context: IContext,
     figis: readonly string[],
@@ -288,12 +330,11 @@ function readShort(value: unknown): TInvestmentsInstrumentShort | undefined {
 }
 
 function readInstrument(response: unknown): TInvestmentsInstrument | undefined {
-  if (typeof response !== 'object' || response === null) {
+  const value = rawInstrument(response);
+  if (value === undefined) {
     return undefined;
   }
 
-  const value: Record<string, unknown> = (response as { instrument?: unknown })
-    .instrument as Record<string, unknown>;
   const short = readShort(value);
   if (short === undefined) {
     return undefined;
@@ -303,6 +344,43 @@ function readInstrument(response: unknown): TInvestmentsInstrument | undefined {
     ...short,
     currency: typeof value.currency === 'string' ? value.currency : '',
     exchange: typeof value.exchange === 'string' ? value.exchange : '',
+  };
+}
+
+/** Сырой инструмент из ответа: ключ instrument, форма не проверяется. */
+function rawInstrument(response: unknown): Record<string, unknown> | undefined {
+  if (typeof response !== 'object' || response === null) {
+    return undefined;
+  }
+
+  return (response as { instrument?: unknown }).instrument as Record<
+    string,
+    unknown
+  >;
+}
+
+/** Номинал облигации: значение из units/nano; нет номинала — undefined. */
+function readNominal(
+  instrument: unknown,
+): TInvestmentsBond['nominal'] | undefined {
+  if (typeof instrument !== 'object' || instrument === null) {
+    return undefined;
+  }
+
+  const { nominal } = instrument as Record<string, unknown>;
+  if (typeof nominal !== 'object' || nominal === null) {
+    return undefined;
+  }
+
+  const currency = (nominal as Record<string, unknown>).currency;
+  const value = readQuotation(nominal);
+  if (value === undefined) {
+    return undefined;
+  }
+
+  return {
+    currency: typeof currency === 'string' ? currency : '',
+    value,
   };
 }
 

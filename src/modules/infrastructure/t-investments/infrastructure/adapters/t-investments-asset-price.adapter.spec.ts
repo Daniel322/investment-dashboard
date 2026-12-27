@@ -58,7 +58,26 @@ describe('TInvestmentsAssetPriceAdapter', () => {
     currency: 'rub',
     exchange: 'MOEX',
   };
-  const INSTRUMENTS = [SBER, APPLE, GOLD, DOLLAR];
+  const CORPORATE_BOND: TInvestmentsInstrument = {
+    figi: 'BBG00R4XKV58',
+    ticker: 'RU000A10FJS0',
+    name: 'Облачные технологии 001P-01',
+    type: 'INSTRUMENT_TYPE_BOND',
+    classCode: 'TQCB',
+    tradable: true,
+    currency: '',
+    exchange: 'MOEX',
+  };
+  const INSTRUMENTS = [SBER, APPLE, GOLD, DOLLAR, CORPORATE_BOND];
+
+  /** Как нечёткий поиск отдаёт корпоративную облигацию: режим TQCB и четыре второстепенных. */
+  const BOND_MODES: TInvestmentsInstrumentShort[] = [
+    bondMode(CORPORATE_BOND, 'PSAU'),
+    bondMode(CORPORATE_BOND, 'PSOB'),
+    bondMode(CORPORATE_BOND, 'PTOB'),
+    short(CORPORATE_BOND),
+    bondMode(CORPORATE_BOND, 'OCBR'),
+  ];
 
   /** Как нечёткий поиск отдаёт Сбербанк: шесть инструментов по числу режимов торгов. */
   const SBER_MODES: TInvestmentsInstrumentShort[] = [
@@ -93,6 +112,7 @@ describe('TInvestmentsAssetPriceAdapter', () => {
     ITInvestmentsService['findInstruments']
   >;
   let getInstrument: jest.MockedFunction<ITInvestmentsService['getInstrument']>;
+  let getBond: jest.MockedFunction<ITInvestmentsService['getBond']>;
   let getLastPrices: jest.MockedFunction<ITInvestmentsService['getLastPrices']>;
   let getClosePrices: jest.MockedFunction<
     ITInvestmentsService['getClosePrices']
@@ -132,6 +152,10 @@ describe('TInvestmentsAssetPriceAdapter', () => {
           ),
         ),
       );
+    // По умолчанию BondBy не нужен: вызывают только тесты облигаций.
+    getBond = jest
+      .fn()
+      .mockResolvedValue(Result.fail(new Error('BondBy is not expected')));
     getLastPrices = jest
       .fn()
       .mockImplementation((_context: IContext, figis: readonly string[]) =>
@@ -164,6 +188,7 @@ describe('TInvestmentsAssetPriceAdapter', () => {
       findInstrument,
       findInstruments,
       getInstrument,
+      getBond,
       getLastPrices,
       getClosePrices,
     });
@@ -185,8 +210,12 @@ describe('TInvestmentsAssetPriceAdapter', () => {
     );
   }
 
-  it('serves stocks and gold', () => {
-    expect(adapter.assetTypes).toEqual([EAssetType.Stock, EAssetType.Gold]);
+  it('serves stocks, gold and bonds', () => {
+    expect(adapter.assetTypes).toEqual([
+      EAssetType.Stock,
+      EAssetType.Gold,
+      EAssetType.Bond,
+    ]);
   });
 
   it('prices an instrument traded in dollars as is', async () => {
@@ -239,6 +268,155 @@ describe('TInvestmentsAssetPriceAdapter', () => {
     expect(findInstrument).toHaveBeenCalledWith(context, 'GLDRUB_TOM', 'CETS');
     expect(getLastPrices).toHaveBeenCalledWith(context, ['BBG000VJ5YR4']);
     expect(result.value.minor).toBe(10000);
+  });
+
+  describe('bonds', () => {
+    const bond = createAsset('ru000a10fjs0', EAssetType.Bond);
+
+    beforeEach(() => {
+      // Точный поиск находит облигацию в основном режиме TQCB.
+      findInstrument.mockImplementation((_context, ticker, classCode) =>
+        Promise.resolve(
+          Result.success(
+            ticker === CORPORATE_BOND.ticker && classCode === 'TQCB'
+              ? CORPORATE_BOND
+              : undefined,
+          ),
+        ),
+      );
+      lastPrices.set('BBG00R4XKV58', '101.25');
+      lastPrices.set('BBG0013HGFT4', '80');
+    });
+
+    it('multiplies the percent quote by the nominal and divides by the dollar rate', async () => {
+      getBond.mockResolvedValue(
+        Result.success({
+          instrument: { ...CORPORATE_BOND, currency: 'rub' },
+          nominal: { currency: 'rub', value: '1000' },
+        }),
+      );
+
+      const result = await adapter.getPrice(context, bond);
+
+      // 101.25 % × 1000 ₽ = 1012.5 ₽; 1012.5 / 80 = 12.65625 → 12.66
+      expect(getBond).toHaveBeenCalledWith(context, 'BBG00R4XKV58');
+      expect(result.value.toString()).toBe('12.66');
+      expect(result.value.minor).toBe(1266);
+    });
+
+    it('takes a dollar bond as is', async () => {
+      getBond.mockResolvedValue(
+        Result.success({
+          instrument: {
+            ...CORPORATE_BOND,
+            currency: 'usd',
+          },
+          nominal: { currency: 'usd', value: '1000' },
+        }),
+      );
+
+      const result = await adapter.getPrice(context, bond);
+
+      // 101.25 % × 1000 $ = 1012.5 $ — курс доллара не нужен
+      expect(getLastPrices).toHaveBeenCalledTimes(1);
+      expect(result.value.minor).toBe(101250);
+    });
+
+    it('fails when the bond currency is empty', async () => {
+      getBond.mockResolvedValue(
+        Result.success({
+          instrument: { ...CORPORATE_BOND, currency: '' },
+          nominal: { currency: 'rub', value: '1000' },
+        }),
+      );
+
+      const result = await adapter.getPrice(context, bond);
+
+      expect(result.isExceptional()).toBe(true);
+      expect(result.exception.message).toBe(
+        'Currency  of RU000A10FJS0 is not supported',
+      );
+    });
+
+    it('fails when the nominal is not positive', async () => {
+      getBond.mockResolvedValue(
+        Result.success({
+          instrument: { ...CORPORATE_BOND, currency: 'rub' },
+          nominal: { currency: 'rub', value: '0' },
+        }),
+      );
+
+      const result = await adapter.getPrice(context, bond);
+
+      expect(result.isExceptional()).toBe(true);
+      expect(result.exception.message).toBe(
+        'The nominal 0 rub of RU000A10FJS0 is not positive',
+      );
+    });
+
+    it('fails when the nominal currency differs from the bond currency', async () => {
+      getBond.mockResolvedValue(
+        Result.success({
+          instrument: { ...CORPORATE_BOND, currency: 'rub' },
+          nominal: { currency: 'usd', value: '1000' },
+        }),
+      );
+
+      const result = await adapter.getPrice(context, bond);
+
+      expect(result.isExceptional()).toBe(true);
+      expect(result.exception.message).toBe(
+        'The nominal currency usd of RU000A10FJS0 differs from the bond currency RUB',
+      );
+    });
+
+    it('repeats a failed BondBy request when the error is retriable', async () => {
+      getBond
+        .mockResolvedValueOnce(
+          Result.fail(
+            new TInvestmentsError('Failed to get the bond: too many requests', {
+              code: 8,
+              retriable: true,
+            }),
+          ),
+        )
+        .mockResolvedValue(
+          Result.success({
+            instrument: { ...CORPORATE_BOND, currency: 'rub' },
+            nominal: { currency: 'rub', value: '1000' },
+          }),
+        );
+
+      const pending = adapter.getPrice(context, bond);
+      await jest.advanceTimersByTimeAsync(RETRY_DELAY_MS - 1);
+      expect(getBond).toHaveBeenCalledTimes(1);
+
+      const result = await finish(pending);
+
+      expect(getBond).toHaveBeenCalledTimes(2);
+      expect(result.value.minor).toBe(1266);
+    });
+
+    it('picks the corporate bond in TQCB out of five trading modes', async () => {
+      leaveMainBoards('RU000A10FJS0');
+      findInstruments.mockImplementation((_context, query) =>
+        Promise.resolve(
+          Result.success(query === 'RU000A10FJS0' ? BOND_MODES : search(query)),
+        ),
+      );
+      getBond.mockResolvedValue(
+        Result.success({
+          instrument: { ...CORPORATE_BOND, currency: 'rub' },
+          nominal: { currency: 'rub', value: '1000' },
+        }),
+      );
+
+      const result = await adapter.getPrice(context, bond);
+
+      // Основной режим TQCB с классическим FIGI выбран из пяти
+      expect(getInstrument).toHaveBeenCalledWith(context, 'BBG00R4XKV58');
+      expect(result.value.minor).toBe(1266);
+    });
   });
 
   it('takes the close price when there is no last price', async () => {
@@ -597,6 +775,20 @@ function fundMode(
     ticker: 'FUND',
     name: 'Фонд',
     type: 'INSTRUMENT_TYPE_ETF',
+    classCode,
+    tradable: false,
+  };
+}
+
+function bondMode(
+  base: TInvestmentsInstrument,
+  classCode: string,
+): TInvestmentsInstrumentShort {
+  return {
+    figi: `${base.figi.slice(0, -4)}${classCode}`,
+    ticker: base.ticker,
+    name: base.name,
+    type: base.type,
     classCode,
     tradable: false,
   };
