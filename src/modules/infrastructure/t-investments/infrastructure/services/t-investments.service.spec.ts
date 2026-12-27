@@ -27,6 +27,7 @@ describe('TInvestmentsService', () => {
   let getClosePrices: jest.MockedFunction<
     TInvestRestApi['marketDataServiceGetClosePrices']
   >;
+  let getBond: jest.MockedFunction<TInvestRestApi['instrumentsServiceBondBy']>;
   let getInfo: jest.MockedFunction<TInvestRestApi['usersServiceGetInfo']>;
   let rest: TInvestRestApi;
   let service: TInvestmentsService;
@@ -37,10 +38,12 @@ describe('TInvestmentsService', () => {
     getInstrument = jest.fn();
     getLastPrices = jest.fn();
     getClosePrices = jest.fn();
+    getBond = jest.fn();
     getInfo = jest.fn();
     rest = {
       instrumentsServiceFindInstrument: findInstruments,
       instrumentsServiceGetInstrumentBy: getInstrument,
+      instrumentsServiceBondBy: getBond,
       marketDataServiceGetLastPrices: getLastPrices,
       marketDataServiceGetClosePrices: getClosePrices,
       usersServiceGetInfo: getInfo,
@@ -329,9 +332,7 @@ describe('TInvestmentsService', () => {
       expect(result.value).toEqual([
         { figi: 'BBG004730N88', price: '285.5', time: now },
       ]);
-    });
-
-    it('fails on a response of an unexpected shape', async () => {
+    });    it('fails on a response of an unexpected shape', async () => {
       getClosePrices.mockResolvedValue(null);
 
       const result = await service.getClosePrices(context, ['BBG004730N88']);
@@ -429,6 +430,104 @@ describe('TInvestmentsService', () => {
         message: 'Failed to find instruments: no response within 5000 ms',
         retriable: true,
       });
+    });
+  });
+
+  describe('getBond', () => {
+    it('requests the bond by figi and reads its currency and nominal', async () => {
+      getBond.mockResolvedValue({
+        instrument: {
+          figi: 'BBG00R4XKV58',
+          ticker: 'RU000A10FJS0',
+          name: 'Облачные технологии 001P-01',
+          classCode: 'TQCB',
+          instrumentKind: 'INSTRUMENT_TYPE_BOND',
+          currency: 'rub',
+          nominal: { currency: 'rub', units: '1000', nano: 0 },
+        },
+      });
+
+      const result = await service.getBond(context, 'BBG00R4XKV58');
+
+      expect(getBond).toHaveBeenCalledWith({
+        idType: 'INSTRUMENT_ID_TYPE_FIGI',
+        classCode: '',
+        id: 'BBG00R4XKV58',
+      });
+      expect(result.isSuccess()).toBe(true);
+      expect(result.value).toEqual({
+        instrument: {
+          figi: 'BBG00R4XKV58',
+          ticker: 'RU000A10FJS0',
+          name: 'Облачные технологии 001P-01',
+          type: 'INSTRUMENT_TYPE_BOND',
+          classCode: 'TQCB',
+          tradable: false,
+          currency: 'rub',
+          exchange: '',
+        },
+        nominal: { currency: 'rub', value: '1000' },
+      });
+    });
+
+    it('reads a fractional nominal', async () => {
+      getBond.mockResolvedValue({
+        instrument: {
+          figi: 'BBG00R4XKV58',
+          ticker: 'RU000A10FJS0',
+          classCode: 'TQCB',
+          instrumentKind: 'INSTRUMENT_TYPE_BOND',
+          currency: 'rub',
+          nominal: { currency: 'rub', units: '1000', nano: 500000000 },
+        },
+      });
+
+      const result = await service.getBond(context, 'BBG00R4XKV58');
+
+      expect(result.value?.nominal).toEqual({
+        currency: 'rub',
+        value: '1000.5',
+      });
+    });
+
+    it('fails when the response has no bond', async () => {
+      getBond.mockResolvedValue({});
+
+      const result = await service.getBond(context, 'BBG00R4XKV58');
+
+      expect(result.isExceptional()).toBe(true);
+      expect(result.exception.message).toBe(
+        'Unexpected response of T-Invest API to get the bond BBG00R4XKV58',
+      );
+    });
+
+    it('fails when the bond has no nominal', async () => {
+      getBond.mockResolvedValue({
+        instrument: {
+          figi: 'BBG00R4XKV58',
+          ticker: 'RU000A10FJS0',
+          classCode: 'TQCB',
+          instrumentKind: 'INSTRUMENT_TYPE_BOND',
+          currency: 'rub',
+        },
+      });
+
+      const result = await service.getBond(context, 'BBG00R4XKV58');
+
+      expect(result.isExceptional()).toBe(true);
+      expect(result.exception.message).toBe(
+        'Bond BBG00R4XKV58 has no nominal',
+      );
+    });
+
+    it('returns the T-Invest error', async () => {
+      getBond.mockRejectedValue(
+        new Error('{"code":30001,"message":"unknown instrument"}'),
+      );
+
+      const result = await service.getBond(context, 'BBG00R4XKV58');
+
+      expect(result.isExceptional()).toBe(true);
     });
   });
 });

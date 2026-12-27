@@ -22,6 +22,12 @@ export type TInvestRestApi = {
     classCode: string;
     id: string;
   }): Promise<unknown>;
+  instrumentsServiceBondBy(request: {
+    idType: 'INSTRUMENT_ID_TYPE_FIGI' | 'INSTRUMENT_ID_TYPE_TICKER';
+    /** Обязателен в контракте; для FIGI не используется. */
+    classCode: string;
+    id: string;
+  }): Promise<unknown>;
   marketDataServiceGetLastPrices(request: {
     figi?: string[];
     instrumentId?: string[];

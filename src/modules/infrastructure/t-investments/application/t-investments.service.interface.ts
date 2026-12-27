@@ -34,6 +34,18 @@ export type TInvestmentsInstrument = TInvestmentsInstrumentShort & {
   exchange: string;
 };
 
+/** Номинал облигации: валюта и значение десятичной строкой. */
+export type TInvestmentsNominal = {
+  currency: string;
+  value: string;
+};
+
+/** Облигация целиком: полное описание инструмента и её номинал. */
+export type TInvestmentsBond = {
+  instrument: TInvestmentsInstrument;
+  nominal: TInvestmentsNominal;
+};
+
 /** Цена инструмента в валюте его торгов. */
 export type TInvestmentsPrice = {
   figi: string;
@@ -62,6 +74,11 @@ export type ITInvestmentsService = {
     context: IContext,
     figi: string,
   ): Promise<Result<TInvestmentsInstrument, Error>>;
+  /** Возвращает облигацию по FIGI: полное описание инструмента и номинал. */
+  getBond(
+    context: IContext,
+    figi: string,
+  ): Promise<Result<TInvestmentsBond, Error>>;
   /** Последние цены инструментов по FIGI. */
   getLastPrices(
     context: IContext,

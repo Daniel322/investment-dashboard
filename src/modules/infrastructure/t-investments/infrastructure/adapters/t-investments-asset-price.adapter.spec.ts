@@ -164,6 +164,7 @@ describe('TInvestmentsAssetPriceAdapter', () => {
       findInstrument,
       findInstruments,
       getInstrument,
+      getBond: jest.fn(),
       getLastPrices,
       getClosePrices,
     });
