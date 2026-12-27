@@ -2,7 +2,7 @@ import Decimal from 'decimal.js';
 import { AppError } from '@common/errors/app.error';
 import { Result } from '@common/utils/result';
 
-const MINOR_SCALE = 2;
+const MINOR_SCALE = 8;
 const MINOR_MULTIPLIER = 10 ** MINOR_SCALE;
 
 /**
@@ -35,7 +35,7 @@ export class Price {
     return Result.success(new Price(value));
   }
 
-  /** Создаёт цену из целых минорных единиц (центов), как она хранится в базе данных. */
+  /** Создаёт цену из целых единиц 1e-8 USD, как она хранится в базе данных. */
   public static fromMinor(minor: number): Price {
     if (typeof minor !== 'number' || !Number.isSafeInteger(minor)) {
       throw new TypeError(
@@ -46,12 +46,26 @@ export class Price {
     return new Price(new Decimal(minor).div(MINOR_MULTIPLIER));
   }
 
-  /** Целые минорные единицы (центы) с округлением половины вверх до минорной точности. */
+  /**
+   * Целые единицы 1e-8 USD с округлением половины вверх до минорной точности.
+   * Бросает TypeError, если результат не влезает в безопасное целое JS: такие
+   * цены не должны попадать в базу.
+   */
   public get minor(): number {
-    return this.value
+    const minor = this.value
       .times(MINOR_MULTIPLIER)
-      .toDecimalPlaces(0, Decimal.ROUND_HALF_UP)
-      .toNumber();
+      .toDecimalPlaces(0, Decimal.ROUND_HALF_UP);
+
+    if (
+      !minor.isInteger() ||
+      minor.abs().greaterThan(Number.MAX_SAFE_INTEGER)
+    ) {
+      throw new TypeError(
+        `Price ${this.value.toString()} does not fit a safe integer in 1e-8 USD units`,
+      );
+    }
+
+    return minor.toNumber();
   }
 
   public isNegative(): boolean {

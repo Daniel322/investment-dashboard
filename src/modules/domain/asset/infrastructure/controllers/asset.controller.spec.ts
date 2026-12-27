@@ -44,12 +44,12 @@ describe('AssetController', () => {
     expect(command.name).toBe('Bitcoin');
     expect(command.slug.toString()).toBe('bitcoin');
     expect(command.type).toBe(EAssetType.Crypto);
-    expect(command.price.minor).toBe(10050);
+    expect(command.price.minor).toBe(10050000000);
     expect(command.rate).toBe(1);
     expect(handle.mock.calls[0]?.[0].requestId).toBe('request-1');
     expect(response.id).toBe('asset-1');
     expect(response.rate).toBe(1);
-    expect(response.price.minor).toBe(10000);
+    expect(response.price.minor).toBe(10000000000);
     expect(JSON.stringify(response)).toContain('"price":"100"');
   });
 
@@ -120,7 +120,7 @@ describe('AssetController list and search', () => {
       );
       expect(response).toHaveLength(1);
       expect(response[0]?.id).toBe('asset-1');
-      expect(response[0]?.price.minor).toBe(10000);
+      expect(response[0]?.price.minor).toBe(10000000000);
       expect(JSON.stringify(response)).toContain('"price":"100"');
     });
 
@@ -169,7 +169,7 @@ describe('AssetController list and search', () => {
         ),
       );
       expect(response).toHaveLength(1);
-      expect(response[0]?.price.minor).toBe(10000);
+      expect(response[0]?.price.minor).toBe(10000000000);
     });
 
     it('passes the page and the sort to the query', async () => {
@@ -238,7 +238,7 @@ function createRecord(): AssetRecord {
     name: 'Bitcoin',
     slug: 'bitcoin',
     type: EAssetType.Crypto,
-    price: 10000,
+    price: 10000000000,
     rate: 1,
     created_at: new Date('2024-06-01T00:00:00.000Z'),
     updated_at: new Date('2024-06-01T00:00:00.000Z'),

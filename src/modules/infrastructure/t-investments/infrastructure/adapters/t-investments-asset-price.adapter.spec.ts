@@ -233,7 +233,7 @@ describe('TInvestmentsAssetPriceAdapter', () => {
     expect(getLastPrices).toHaveBeenCalledTimes(1);
     expect(getLastPrices).toHaveBeenCalledWith(context, ['BBG000B9XRY4']);
     expect(getClosePrices).not.toHaveBeenCalled();
-    expect(result.value.minor).toBe(10000);
+    expect(result.value.minor).toBe(10000000000);
     expect(warn).not.toHaveBeenCalled();
   });
 
@@ -251,9 +251,9 @@ describe('TInvestmentsAssetPriceAdapter', () => {
     );
     expect(getLastPrices).toHaveBeenCalledWith(context, ['BBG004730N88']);
     expect(getLastPrices).toHaveBeenCalledWith(context, ['BBG0013HGFT4']);
-    // 285.5 / 80 = 3.56875: округляется до центов, как цена и хранится
-    expect(result.value.toString()).toBe('3.57');
-    expect(result.value.minor).toBe(357);
+    // 285.5 / 80 = 3.56875: точность ведает Price, округления нет
+    expect(result.value.toString()).toBe('3.56875');
+    expect(result.value.minor).toBe(356875000);
   });
 
   it('prices gold by its ruble pair whatever the slug is', async () => {
@@ -267,7 +267,7 @@ describe('TInvestmentsAssetPriceAdapter', () => {
 
     expect(findInstrument).toHaveBeenCalledWith(context, 'GLDRUB_TOM', 'CETS');
     expect(getLastPrices).toHaveBeenCalledWith(context, ['BBG000VJ5YR4']);
-    expect(result.value.minor).toBe(10000);
+    expect(result.value.minor).toBe(10000000000);
   });
 
   describe('bonds', () => {
@@ -298,10 +298,10 @@ describe('TInvestmentsAssetPriceAdapter', () => {
 
       const result = await adapter.getPrice(context, bond);
 
-      // 101.25 % × 1000 ₽ = 1012.5 ₽; 1012.5 / 80 = 12.65625 → 12.66
+      // 101.25 % × 1000 ₽ = 1012.5 ₽; 1012.5 / 80 = 12.65625
       expect(getBond).toHaveBeenCalledWith(context, 'BBG00R4XKV58');
-      expect(result.value.toString()).toBe('12.66');
-      expect(result.value.minor).toBe(1266);
+      expect(result.value.toString()).toBe('12.65625');
+      expect(result.value.minor).toBe(1265625000);
     });
 
     it('takes a dollar bond as is', async () => {
@@ -319,7 +319,7 @@ describe('TInvestmentsAssetPriceAdapter', () => {
 
       // 101.25 % × 1000 $ = 1012.5 $ — курс доллара не нужен
       expect(getLastPrices).toHaveBeenCalledTimes(1);
-      expect(result.value.minor).toBe(101250);
+      expect(result.value.minor).toBe(101250000000);
     });
 
     it('fails when the bond currency is empty', async () => {
@@ -394,7 +394,7 @@ describe('TInvestmentsAssetPriceAdapter', () => {
       const result = await finish(pending);
 
       expect(getBond).toHaveBeenCalledTimes(2);
-      expect(result.value.minor).toBe(1266);
+      expect(result.value.minor).toBe(1265625000);
     });
 
     it('picks the corporate bond in TQCB out of five trading modes', async () => {
@@ -415,7 +415,7 @@ describe('TInvestmentsAssetPriceAdapter', () => {
 
       // Основной режим TQCB с классическим FIGI выбран из пяти
       expect(getInstrument).toHaveBeenCalledWith(context, 'BBG00R4XKV58');
-      expect(result.value.minor).toBe(1266);
+      expect(result.value.minor).toBe(1265625000);
     });
   });
 
@@ -427,7 +427,7 @@ describe('TInvestmentsAssetPriceAdapter', () => {
     const result = await adapter.getPrice(context, createAsset('sber'));
 
     expect(getClosePrices).toHaveBeenCalledWith(context, ['BBG004730N88']);
-    expect(result.value.minor).toBe(350);
+    expect(result.value.minor).toBe(350000000);
   });
 
   it('fails when the instrument has no price at all', async () => {
@@ -478,7 +478,7 @@ describe('TInvestmentsAssetPriceAdapter', () => {
         ['BBG000VJ5YR4'],
       ]);
       // 285.5 / 80 = 3.56875 и 8000 / 80 = 100 — по одному курсу
-      expect(sber.value.toString()).toBe('3.57');
+      expect(sber.value.toString()).toBe('3.56875');
       expect(gold.value.toString()).toBe('100');
     });
 
@@ -492,7 +492,7 @@ describe('TInvestmentsAssetPriceAdapter', () => {
 
       expect(getLastPrices).toHaveBeenCalledTimes(3);
       expect(rateRequests(getLastPrices)).toEqual([[context, [DOLLAR.figi]]]);
-      expect(sber.value.toString()).toBe('3.57');
+      expect(sber.value.toString()).toBe('3.56875');
       expect(gold.value.toString()).toBe('100');
     });
 
@@ -505,9 +505,9 @@ describe('TInvestmentsAssetPriceAdapter', () => {
       lastPrices.set('BBG0013HGFT4', '90');
       const second = await adapter.getPrice(nextRun, createAsset('sber'));
 
-      // 285.5 / 80 = 3.56875, 285.5 / 90 = 3.1722…
-      expect(first.value.toString()).toBe('3.57');
-      expect(second.value.toString()).toBe('3.17');
+      // 285.5 / 80 = 3.56875, 285.5 / 90 = 3.1722… (периодическая дробь)
+      expect(first.value.toString()).toBe('3.56875');
+      expect(second.value.toString()).toBe('3.1722222222222222222');
       expect(rateRequests(getLastPrices)).toEqual([
         [context, [DOLLAR.figi]],
         [nextRun, [DOLLAR.figi]],
@@ -712,7 +712,7 @@ describe('TInvestmentsAssetPriceAdapter', () => {
       'USD000UTSTOM',
     ]);
     // 100 рублей по курсу 100 — это один доллар
-    expect(result.value.minor).toBe(100);
+    expect(result.value.minor).toBe(100000000);
   });
 
   it('does not repeat the request when the error is not retriable', async () => {

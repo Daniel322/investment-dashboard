@@ -8,6 +8,6 @@ export class NominalAssetPriceAdapter implements IAssetPriceAdapter {
   constructor(public readonly assetTypes: readonly EAssetType[]) {}
 
   public getPrice(): Promise<Result<Price, Error>> {
-    return Promise.resolve(Result.success(Price.fromMinor(100)));
+    return Promise.resolve(Result.success(Price.fromDecimal('1')?.value));
   }
 }

@@ -364,13 +364,11 @@ export class TInvestmentsAssetPriceAdapter implements IAssetPriceAdapter {
       return toPrice(amount);
     }
 
-    // Пересчёт округляется до центов: в таком виде цена и хранится.
+    // Точностью ведает Price: деление отдаётся как есть, без округления.
     const rate = await this.usdRate(context);
     return rate.isExceptional()
       ? Result.fail(rate.exception)
-      : toPrice(
-          amount.div(rate.value).toDecimalPlaces(2, Decimal.ROUND_HALF_UP),
-        );
+      : toPrice(amount.div(rate.value));
   }
 
   /** Курс доллара на проход: первый вызок запрашивает, остальные ждут тот же запрос. */

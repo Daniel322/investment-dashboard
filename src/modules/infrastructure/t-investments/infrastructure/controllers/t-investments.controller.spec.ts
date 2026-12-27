@@ -34,7 +34,7 @@ describe('TInvestmentsController over HTTP', () => {
     findInstruments = jest.fn().mockResolvedValue(Result.success([sber]));
     getPrice = jest
       .fn()
-      .mockResolvedValue(Result.success(Price.fromMinor(357)));
+      .mockResolvedValue(Result.success(Price.fromMinor(357000000)));
     jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     const moduleRef = await Test.createTestingModule({
       controllers: [TInvestmentsController],

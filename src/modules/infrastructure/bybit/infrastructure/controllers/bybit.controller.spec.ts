@@ -21,14 +21,16 @@ describe('BybitController', () => {
 
   describe('getPrice', () => {
     it('returns the symbol price as a decimal string', async () => {
-      getPrice.mockResolvedValue(Result.success(Price.fromMinor(9754321)));
+      getPrice.mockResolvedValue(
+        Result.success(Price.fromMinor(9754321000000)),
+      );
 
       const response = await controller.getPrice('BTCUSDT', 'request-1');
 
       expect(getPrice).toHaveBeenCalledWith(expect.any(Context), 'BTCUSDT');
       expect(getPrice.mock.calls[0]?.[0].requestId).toBe('request-1');
       expect(response.symbol).toBe('BTCUSDT');
-      expect(response.price.minor).toBe(9754321);
+      expect(response.price.minor).toBe(9754321000000);
       expect(JSON.stringify(response)).toContain('"price":"97543.21"');
     });
 
@@ -49,7 +51,7 @@ describe('BybitController', () => {
       const response = await controller.getBalance('request-1');
 
       expect(getBalance.mock.calls[0]?.[0].requestId).toBe('request-1');
-      expect(response.total.minor).toBe(100);
+      expect(response.total.minor).toBe(100000000);
       expect(JSON.stringify(response)).toContain('"total":"1"');
     });
 
@@ -78,10 +80,10 @@ function createBalance(): BybitBalance {
 
   return {
     currency: 'USD',
-    total: Price.fromMinor(100),
+    total: Price.fromMinor(100000000),
     funding: {
-      equity: Price.fromMinor(100),
-      coins: [{ coin: 'USDT', equity: Price.fromMinor(100) }],
+      equity: Price.fromMinor(100000000),
+      coins: [{ coin: 'USDT', equity: Price.fromMinor(100000000) }],
     },
     trading: empty,
     earn: empty,

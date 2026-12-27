@@ -24,7 +24,7 @@ describe('NominalAssetPriceAdapter', () => {
 
     const result = await adapter.getPrice(context, createRecord());
 
-    expect(result.value.minor).toBe(100);
+    expect(result.value.minor).toBe(100000000);
   });
 });
 

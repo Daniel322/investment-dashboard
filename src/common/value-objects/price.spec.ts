@@ -7,7 +7,7 @@ describe('Price', () => {
       const result = Price.fromDecimal('97543.21');
 
       expect(result.isSuccess()).toBe(true);
-      expect(result.value.minor).toBe(9754321);
+      expect(result.value.minor).toBe(9754321000000);
       expect(result.value.toString()).toBe('97543.21');
     });
 
@@ -15,7 +15,7 @@ describe('Price', () => {
       const result = Price.fromDecimal('100');
 
       expect(result.isSuccess()).toBe(true);
-      expect(result.value.minor).toBe(10000);
+      expect(result.value.minor).toBe(10000000000);
       expect(result.value.toString()).toBe('100');
     });
 
@@ -23,13 +23,27 @@ describe('Price', () => {
       const result = Price.fromDecimal('-5.5');
 
       expect(result.isSuccess()).toBe(true);
-      expect(result.value.minor).toBe(-550);
+      expect(result.value.minor).toBe(-550000000);
       expect(result.value.isNegative()).toBe(true);
     });
 
-    it('keeps sub-cent precision until minor rounds it half-up', () => {
-      expect(Price.fromDecimal('97543.215').value.minor).toBe(9754322);
-      expect(Price.fromDecimal('97543.214').value.minor).toBe(9754321);
+    it('stores eight decimal places exactly', () => {
+      expect(Price.fromDecimal('0.011523').value.minor).toBe(1152300);
+      expect(Price.fromDecimal('97543.21512345').value.minor).toBe(
+        9754321512345,
+      );
+    });
+
+    it('rounds the ninth decimal half-up into the eighth', () => {
+      expect(Price.fromDecimal('0.000000005').value.minor).toBe(1);
+      expect(Price.fromDecimal('0.000000004').value.minor).toBe(0);
+    });
+
+    it('does not turn a cheap token price into zero', () => {
+      const result = Price.fromDecimal('0.00001234');
+
+      expect(result.value.minor).toBe(1234);
+      expect(result.value.toString()).toBe('0.00001234');
     });
 
     it('renders a sub-cent price without exponent notation', () => {
@@ -37,14 +51,14 @@ describe('Price', () => {
 
       expect(result.isSuccess()).toBe(true);
       expect(result.value.toString()).toBe('0.0000001');
-      expect(result.value.minor).toBe(0);
+      expect(result.value.minor).toBe(10);
     });
 
     it('trims surrounding whitespace', () => {
       const result = Price.fromDecimal(' 97543.21 ');
 
       expect(result.isSuccess()).toBe(true);
-      expect(result.value.minor).toBe(9754321);
+      expect(result.value.minor).toBe(9754321000000);
     });
 
     it('rejects non-numeric strings', () => {
@@ -70,11 +84,27 @@ describe('Price', () => {
     });
   });
 
-  describe('fromMinor', () => {
-    it('builds a price from cents', () => {
-      const price = Price.fromMinor(9754321);
+  describe('minor', () => {
+    it('throws when the value does not fit a safe integer', () => {
+      // 900 000 001 $ × 1e8 — за пределами Number.MAX_SAFE_INTEGER
+      const price = Price.fromDecimal('900000001').value;
 
-      expect(price.minor).toBe(9754321);
+      expect(() => price.minor).toThrow(TypeError);
+    });
+
+    it('keeps the largest safe price', () => {
+      // ~90 млн $ — предел из карточки
+      const price = Price.fromDecimal('90000000').value;
+
+      expect(price.minor).toBe(9000000000000000);
+    });
+  });
+
+  describe('fromMinor', () => {
+    it('builds a price from 1e-8 USD units', () => {
+      const price = Price.fromMinor(9754321000000);
+
+      expect(price.minor).toBe(9754321000000);
       expect(price.toString()).toBe('97543.21');
     });
 
@@ -85,8 +115,8 @@ describe('Price', () => {
       expect(price.isNegative()).toBe(false);
     });
 
-    it('builds a negative price from negative cents', () => {
-      expect(Price.fromMinor(-550).toString()).toBe('-5.5');
+    it('builds a negative price from negative units', () => {
+      expect(Price.fromMinor(-550000000).toString()).toBe('-5.5');
     });
 
     it('throws on a non-integer minor value', () => {
@@ -112,14 +142,14 @@ describe('Price', () => {
         Price.fromDecimal('0.2').value,
       );
 
-      expect(sum.minor).toBe(30);
+      expect(sum.minor).toBe(30000000);
       expect(sum.toString()).toBe('0.3');
     });
   });
 
   describe('serialization', () => {
     it('serializes to a decimal string', () => {
-      expect(JSON.stringify(Price.fromMinor(97543))).toBe('"975.43"');
+      expect(JSON.stringify(Price.fromMinor(9754321000000))).toBe('"97543.21"');
     });
   });
 });

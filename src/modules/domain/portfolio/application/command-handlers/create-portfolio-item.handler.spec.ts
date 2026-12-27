@@ -106,7 +106,7 @@ describe('CreatePortfolioItemCommandHandler', () => {
         quantity_before: '0',
         quantity_after: '0.5',
         quantity_delta: '0.5',
-        price: 10050,
+        price: 10050000000,
         price_source: 'user',
         price_updated_at: new Date('2024-05-01T00:00:00.000Z'),
         purchased_at: new Date('2024-01-15T12:00:00.000Z'),
@@ -135,7 +135,7 @@ describe('CreatePortfolioItemCommandHandler', () => {
     const event = publishedEvent(publish).toRecord();
     expect(event.data).toEqual(
       expect.objectContaining({
-        price: 1000000,
+        price: 1000000000000,
         price_source: 'market',
         price_updated_at: new Date('2024-05-01T00:00:00.000Z'),
       }),
@@ -364,7 +364,7 @@ function createAsset(): AssetRecord {
     name: 'Bitcoin',
     slug: 'bitcoin',
     type: EAssetType.Crypto,
-    price: 1000000,
+    price: 1000000000000,
     rate: 1,
     created_at: new Date('2024-01-01T00:00:00.000Z'),
     updated_at: new Date('2024-05-01T00:00:00.000Z'),
