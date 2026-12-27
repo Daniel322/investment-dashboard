@@ -9,8 +9,8 @@ import { Asset } from '@domain/asset/domain/asset.model';
 import type { AssetRecord } from '@domain/asset/domain/asset.record';
 import { IAssetRepository } from '@domain/asset/infrastructure/repositories/asset.repository.interface';
 import { IEventPublisher } from '@domain/event/application/publishers/event.publisher.interface';
-import { CreateAssetCommand } from '../commands/create-asset.cmd';
-import { AssetCreatedEvent } from '../events/asset-created.event';
+import { CreateAssetCommand } from '@domain/asset/application/commands/create-asset.cmd';
+import { AssetCreatedEvent } from '@domain/asset/application/events/asset-created.event';
 
 @Injectable()
 export class CreateAssetCommandHandler implements CommandHandler<

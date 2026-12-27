@@ -15,7 +15,7 @@ import {
   TInvestmentsInstrument,
   TInvestmentsInstrumentShort,
   TInvestmentsPrice,
-} from '../../application/t-investments.service.interface';
+} from '@infrastructure/t-investments/application/t-investments.service.interface';
 
 /** Повторяет только то, что сама ошибка пометила как повторяемой. */
 const RETRY = new Retry({ attempts: 3, delayMs: 1_000 });

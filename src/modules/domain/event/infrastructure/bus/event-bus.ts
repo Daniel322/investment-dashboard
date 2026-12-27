@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Event } from '@domain/event/domain/event.model';
-import { IEventBus } from '../../application/bus/event-bus.interface';
+import { IEventBus } from '@domain/event/application/bus/event-bus.interface';
 
 /**
  * In-process шина поверх @nestjs/event-emitter: событие получают слушатели

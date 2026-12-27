@@ -4,7 +4,7 @@ import { QueryHandler } from '@common/query-handler/query.handler';
 import { Result } from '@common/utils/result';
 import { AssetRecord } from '@domain/asset/domain/asset.record';
 import { IAssetRepository } from '@domain/asset/infrastructure/repositories/asset.repository.interface';
-import { ListAssetsQuery } from '../queries/list-assets.query';
+import { ListAssetsQuery } from '@domain/asset/application/queries/list-assets.query';
 
 @Injectable()
 export class ListAssetsQueryHandler implements QueryHandler<

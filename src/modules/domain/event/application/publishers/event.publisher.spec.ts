@@ -1,10 +1,10 @@
 import { Logger } from '@nestjs/common';
 import { IContext } from '@common/context/context.interface';
 import { Result } from '@common/utils/result';
-import { IEventBus } from '../bus/event-bus.interface';
-import { Event } from '../../domain/event.model';
-import { EventRecord } from '../../domain/event.record';
-import { IEventRepository } from '../../infrastructure/repositories/event.repository.interface';
+import { IEventBus } from '@domain/event/application/bus/event-bus.interface';
+import { Event } from '@domain/event/domain/event.model';
+import { EventRecord } from '@domain/event/domain/event.record';
+import { IEventRepository } from '@domain/event/infrastructure/repositories/event.repository.interface';
 import { EventPublisher } from './event.publisher';
 
 describe('EventPublisher', () => {

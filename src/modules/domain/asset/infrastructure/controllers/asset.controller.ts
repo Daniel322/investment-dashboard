@@ -15,20 +15,20 @@ import {
 import { Context } from '@common/context/context';
 import { Price } from '@common/value-objects/price';
 import { Slug } from '@common/value-objects/slug';
-import type { AssetRecord } from '../../domain/asset.record';
-import { CreateAssetCommand } from '../../application/commands/create-asset.cmd';
-import { CreateAssetCommandHandler } from '../../application/command-handlers/create-asset.handler';
-import { ICreateAssetCommandHandler } from '../../application/command-handlers/create-asset.handler.provider';
-import { ListAssetsQuery } from '../../application/queries/list-assets.query';
-import { SearchAssetsQuery } from '../../application/queries/search-assets.query';
-import { ListAssetsQueryHandler } from '../../application/query-handlers/list-assets.handler';
-import { IListAssetsQueryHandler } from '../../application/query-handlers/list-assets.handler.provider';
-import { SearchAssetsQueryHandler } from '../../application/query-handlers/search-assets.handler';
-import { ISearchAssetsQueryHandler } from '../../application/query-handlers/search-assets.handler.provider';
-import { parseSort } from './dto/asset-page.dto';
-import { CreateAssetDto } from './dto/create-asset.dto';
-import { ListAssetsDto } from './dto/list-assets.dto';
-import { SearchAssetsDto } from './dto/search-assets.dto';
+import type { AssetRecord } from '@domain/asset/domain/asset.record';
+import { CreateAssetCommand } from '@domain/asset/application/commands/create-asset.cmd';
+import { CreateAssetCommandHandler } from '@domain/asset/application/command-handlers/create-asset.handler';
+import { ICreateAssetCommandHandler } from '@domain/asset/application/command-handlers/create-asset.handler.provider';
+import { ListAssetsQuery } from '@domain/asset/application/queries/list-assets.query';
+import { SearchAssetsQuery } from '@domain/asset/application/queries/search-assets.query';
+import { ListAssetsQueryHandler } from '@domain/asset/application/query-handlers/list-assets.handler';
+import { IListAssetsQueryHandler } from '@domain/asset/application/query-handlers/list-assets.handler.provider';
+import { SearchAssetsQueryHandler } from '@domain/asset/application/query-handlers/search-assets.handler';
+import { ISearchAssetsQueryHandler } from '@domain/asset/application/query-handlers/search-assets.handler.provider';
+import { parseSort } from '@domain/asset/infrastructure/controllers/dto/asset-page.dto';
+import { CreateAssetDto } from '@domain/asset/infrastructure/controllers/dto/create-asset.dto';
+import { ListAssetsDto } from '@domain/asset/infrastructure/controllers/dto/list-assets.dto';
+import { SearchAssetsDto } from '@domain/asset/infrastructure/controllers/dto/search-assets.dto';
 
 type AssetResponse = Omit<AssetRecord, 'price'> & { price: Price };
 

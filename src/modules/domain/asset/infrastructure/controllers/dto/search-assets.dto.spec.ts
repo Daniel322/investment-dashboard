@@ -3,7 +3,7 @@ import type { ArgumentMetadata } from '@nestjs/common';
 import {
   AssetSort,
   EAssetSortField,
-} from '../../../application/queries/asset-sort';
+} from '@domain/asset/application/queries/asset-sort';
 import { parseSort } from './asset-page.dto';
 import { SearchAssetsDto } from './search-assets.dto';
 

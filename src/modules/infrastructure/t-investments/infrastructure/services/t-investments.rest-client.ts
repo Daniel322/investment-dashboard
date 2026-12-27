@@ -1,6 +1,6 @@
 import { InvestAPIClient } from '@ttech-pub/invest-rest-client';
-import type { TInvestInstrumentType } from '../../application/t-investments.service.interface';
-import { trustRussianRootCa } from '../tls/trust-russian-root-ca';
+import type { TInvestInstrumentType } from '@infrastructure/t-investments/application/t-investments.service.interface';
+import { trustRussianRootCa } from '@infrastructure/t-investments/infrastructure/tls/trust-russian-root-ca';
 
 export const T_INVEST_REST_API = Symbol('T_INVEST_REST_API');
 

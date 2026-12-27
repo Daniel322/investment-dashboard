@@ -1,5 +1,5 @@
 import { IsEnum, IsOptional } from 'class-validator';
-import { EAssetType } from '../../../domain/e-asset-type';
+import { EAssetType } from '@domain/asset/domain/e-asset-type';
 import { AssetPageDto } from './asset-page.dto';
 
 /** Параметры GET api/v1/assets/list. */

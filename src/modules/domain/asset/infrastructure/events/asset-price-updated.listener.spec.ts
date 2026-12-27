@@ -6,12 +6,12 @@ import { Price } from '@common/value-objects/price';
 import { Result } from '@common/utils/result';
 import { AssetRecord } from '@domain/asset/domain/asset.record';
 import { EAssetType } from '@domain/asset/domain/e-asset-type';
-import { AssetPriceUpdatedEventHandler } from '../../application/event-handlers/asset-price-updated.handler';
-import { IAssetPriceUpdatedEventHandler } from '../../application/event-handlers/asset-price-updated.handler.provider';
+import { AssetPriceUpdatedEventHandler } from '@domain/asset/application/event-handlers/asset-price-updated.handler';
+import { IAssetPriceUpdatedEventHandler } from '@domain/asset/application/event-handlers/asset-price-updated.handler.provider';
 import {
   ASSET_PRICE_UPDATED_EVENT,
   AssetPriceUpdatedEvent,
-} from '../../application/events/asset-price-updated.event';
+} from '@domain/asset/application/events/asset-price-updated.event';
 import { AssetPriceUpdatedListener } from './asset-price-updated.listener';
 
 describe('AssetPriceUpdatedListener', () => {

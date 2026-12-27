@@ -2,7 +2,7 @@ import { IContext } from '@common/context/context.interface';
 import { Result } from '@common/utils/result';
 import { AssetRecord } from '@domain/asset/domain/asset.record';
 import { EAssetType } from '@domain/asset/domain/e-asset-type';
-import type { IAssetPriceAdapter } from '../application/asset-price.adapter.interface';
+import type { IAssetPriceAdapter } from '@application/investment-providers/application/asset-price.adapter.interface';
 import { NominalAssetPriceAdapter } from './nominal-asset-price.adapter';
 
 describe('NominalAssetPriceAdapter', () => {

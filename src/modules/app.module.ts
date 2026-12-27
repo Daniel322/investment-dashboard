@@ -8,8 +8,8 @@ import { BybitModule } from '@infrastructure/bybit/bybit.module';
 import { TInvestmentsModule } from '@infrastructure/t-investments/t-investments.module';
 import { AssetModule } from '@domain/asset/asset.module';
 import { PortfolioModule } from '@domain/portfolio/portfolio.module';
-import { EventModule } from './domain/event/event.module';
-import { SchedulerModule } from './application/scheduler/scheduler.module';
+import { EventModule } from '@domain/event/event.module';
+import { SchedulerModule } from '@application/scheduler/scheduler.module';
 
 @Module({
   imports: [

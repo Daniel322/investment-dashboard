@@ -10,7 +10,7 @@ import {
   TInvestmentsInstrument,
   TInvestmentsInstrumentShort,
   TInvestmentsPrice,
-} from '../../application/t-investments.service.interface';
+} from '@infrastructure/t-investments/application/t-investments.service.interface';
 import {
   T_INVEST_NOT_FOUND,
   toTInvestmentsError,

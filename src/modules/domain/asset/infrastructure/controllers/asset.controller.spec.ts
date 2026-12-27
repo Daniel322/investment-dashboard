@@ -8,18 +8,18 @@ import {
   AssetSort,
   EAssetSortField,
 } from '@domain/asset/application/queries/asset-sort';
-import { AssetRecord } from '../../domain/asset.record';
-import { EAssetType } from '../../domain/e-asset-type';
-import { CreateAssetCommand } from '../../application/commands/create-asset.cmd';
-import { CreateAssetCommandHandler } from '../../application/command-handlers/create-asset.handler';
-import { ListAssetsQuery } from '../../application/queries/list-assets.query';
-import { SearchAssetsQuery } from '../../application/queries/search-assets.query';
-import { ListAssetsQueryHandler } from '../../application/query-handlers/list-assets.handler';
-import { SearchAssetsQueryHandler } from '../../application/query-handlers/search-assets.handler';
+import { AssetRecord } from '@domain/asset/domain/asset.record';
+import { EAssetType } from '@domain/asset/domain/e-asset-type';
+import { CreateAssetCommand } from '@domain/asset/application/commands/create-asset.cmd';
+import { CreateAssetCommandHandler } from '@domain/asset/application/command-handlers/create-asset.handler';
+import { ListAssetsQuery } from '@domain/asset/application/queries/list-assets.query';
+import { SearchAssetsQuery } from '@domain/asset/application/queries/search-assets.query';
+import { ListAssetsQueryHandler } from '@domain/asset/application/query-handlers/list-assets.handler';
+import { SearchAssetsQueryHandler } from '@domain/asset/application/query-handlers/search-assets.handler';
 import { AssetController } from './asset.controller';
-import { CreateAssetDto } from './dto/create-asset.dto';
-import { ListAssetsDto } from './dto/list-assets.dto';
-import { SearchAssetsDto } from './dto/search-assets.dto';
+import { CreateAssetDto } from '@domain/asset/infrastructure/controllers/dto/create-asset.dto';
+import { ListAssetsDto } from '@domain/asset/infrastructure/controllers/dto/list-assets.dto';
+import { SearchAssetsDto } from '@domain/asset/infrastructure/controllers/dto/search-assets.dto';
 
 describe('AssetController', () => {
   let handle: jest.MockedFunction<CreateAssetCommandHandler['handle']>;

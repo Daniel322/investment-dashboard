@@ -2,7 +2,10 @@ import { IContext } from '@common/context/context.interface';
 import { AppError } from '@common/errors/app.error';
 import { Result } from '@common/utils/result';
 import { IDatabaseConnection } from '@infrastructure/database/database.interface';
-import { EventRecord, UnsavedEventRecord } from '../../domain/event.record';
+import {
+  EventRecord,
+  UnsavedEventRecord,
+} from '@domain/event/domain/event.record';
 import { EventRepository } from './event.repository';
 
 describe('EventRepository', () => {

@@ -9,9 +9,9 @@ import { EAssetType } from '@domain/asset/domain/e-asset-type';
 import {
   ITInvestmentsService,
   TInvestmentsInstrumentShort,
-} from '../../application/t-investments.service.interface';
-import { TInvestmentsAssetPriceAdapter } from '../adapters/t-investments-asset-price.adapter';
-import { ITInvestmentsAssetPriceAdapter } from '../adapters/t-investments-asset-price.adapter.provider';
+} from '@infrastructure/t-investments/application/t-investments.service.interface';
+import { TInvestmentsAssetPriceAdapter } from '@infrastructure/t-investments/infrastructure/adapters/t-investments-asset-price.adapter';
+import { ITInvestmentsAssetPriceAdapter } from '@infrastructure/t-investments/infrastructure/adapters/t-investments-asset-price.adapter.provider';
 import { TInvestmentsController } from './t-investments.controller';
 
 describe('TInvestmentsController over HTTP', () => {

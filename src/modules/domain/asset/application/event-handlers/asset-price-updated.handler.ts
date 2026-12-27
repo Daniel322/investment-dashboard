@@ -9,7 +9,7 @@ import { Transactional } from '@infrastructure/database/transactional.decorator'
 import { Asset } from '@domain/asset/domain/asset.model';
 import type { AssetRecord } from '@domain/asset/domain/asset.record';
 import { IAssetRepository } from '@domain/asset/infrastructure/repositories/asset.repository.interface';
-import { AssetPriceUpdatedEvent } from '../events/asset-price-updated.event';
+import { AssetPriceUpdatedEvent } from '@domain/asset/application/events/asset-price-updated.event';
 
 @Injectable()
 export class AssetPriceUpdatedEventHandler implements CommandHandler<

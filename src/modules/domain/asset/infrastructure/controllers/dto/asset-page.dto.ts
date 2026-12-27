@@ -3,7 +3,7 @@ import { IsIn, IsInt, Max, Min } from 'class-validator';
 import {
   AssetSort,
   EAssetSortField,
-} from '../../../application/queries/asset-sort';
+} from '@domain/asset/application/queries/asset-sort';
 
 /** Все допустимые значения параметра sort: поле или поле с минусом. */
 const SORT_VALUES: readonly string[] = Object.values(EAssetSortField).flatMap(

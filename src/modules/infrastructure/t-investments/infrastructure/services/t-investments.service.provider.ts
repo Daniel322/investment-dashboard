@@ -1,5 +1,5 @@
 import { Provider } from '@nestjs/common';
-import { ITInvestmentsService } from '../../application/t-investments.service.interface';
+import { ITInvestmentsService } from '@infrastructure/t-investments/application/t-investments.service.interface';
 import { TInvestmentsService } from './t-investments.service';
 
 export const tInvestmentsServiceProvider: Provider = {

@@ -1,6 +1,6 @@
 import Decimal from 'decimal.js';
-import { AppError } from '../errors/app.error';
-import { Result } from '../utils/result';
+import { AppError } from '@common/errors/app.error';
+import { Result } from '@common/utils/result';
 
 const MINOR_SCALE = 2;
 const MINOR_MULTIPLIER = 10 ** MINOR_SCALE;

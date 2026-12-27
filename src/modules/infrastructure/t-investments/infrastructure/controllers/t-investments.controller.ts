@@ -15,13 +15,13 @@ import { EAssetType } from '@domain/asset/domain/e-asset-type';
 import {
   ITInvestmentsService,
   TInvestmentsInstrumentShort,
-} from '../../application/t-investments.service.interface';
+} from '@infrastructure/t-investments/application/t-investments.service.interface';
 import {
   T_INVESTMENTS_GOLD_TICKER,
   TInvestmentsAssetPriceAdapter,
-} from '../adapters/t-investments-asset-price.adapter';
-import { ITInvestmentsAssetPriceAdapter } from '../adapters/t-investments-asset-price.adapter.provider';
-import { GetPriceDto } from './dto/get-price.dto';
+} from '@infrastructure/t-investments/infrastructure/adapters/t-investments-asset-price.adapter';
+import { ITInvestmentsAssetPriceAdapter } from '@infrastructure/t-investments/infrastructure/adapters/t-investments-asset-price.adapter.provider';
+import { GetPriceDto } from '@infrastructure/t-investments/infrastructure/controllers/dto/get-price.dto';
 
 /** Отладочные ручки Т-Инвестиций: поиск инструментов и цена через адаптер. */
 @Controller('api/v1/mod/t-investments')

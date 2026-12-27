@@ -1,5 +1,5 @@
 import { PoolClient } from 'pg';
-import { Result } from '../utils/result';
+import { Result } from '@common/utils/result';
 
 export interface IContext {
   readonly requestId: string;

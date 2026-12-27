@@ -6,7 +6,7 @@ import { BybitController } from './bybit.controller';
 import {
   BybitBalance,
   IBybitService,
-} from '../../application/bybit.service.interface';
+} from '@infrastructure/bybit/application/bybit.service.interface';
 
 describe('BybitController', () => {
   let getPrice: jest.MockedFunction<IBybitService['getPrice']>;

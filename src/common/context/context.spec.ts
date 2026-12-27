@@ -1,5 +1,5 @@
 import { PoolClient } from 'pg';
-import { AppError } from '../errors/app.error';
+import { AppError } from '@common/errors/app.error';
 import { Context } from './context';
 
 describe('Context', () => {

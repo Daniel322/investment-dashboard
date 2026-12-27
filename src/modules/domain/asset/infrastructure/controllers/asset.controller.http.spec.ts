@@ -10,13 +10,13 @@ import {
 } from '@domain/asset/application/queries/asset-sort';
 import { AssetRecord } from '@domain/asset/domain/asset.record';
 import { EAssetType } from '@domain/asset/domain/e-asset-type';
-import { ICreateAssetCommandHandler } from '../../application/command-handlers/create-asset.handler.provider';
-import { ListAssetsQuery } from '../../application/queries/list-assets.query';
-import { SearchAssetsQuery } from '../../application/queries/search-assets.query';
-import { ListAssetsQueryHandler } from '../../application/query-handlers/list-assets.handler';
-import { IListAssetsQueryHandler } from '../../application/query-handlers/list-assets.handler.provider';
-import { SearchAssetsQueryHandler } from '../../application/query-handlers/search-assets.handler';
-import { ISearchAssetsQueryHandler } from '../../application/query-handlers/search-assets.handler.provider';
+import { ICreateAssetCommandHandler } from '@domain/asset/application/command-handlers/create-asset.handler.provider';
+import { ListAssetsQuery } from '@domain/asset/application/queries/list-assets.query';
+import { SearchAssetsQuery } from '@domain/asset/application/queries/search-assets.query';
+import { ListAssetsQueryHandler } from '@domain/asset/application/query-handlers/list-assets.handler';
+import { IListAssetsQueryHandler } from '@domain/asset/application/query-handlers/list-assets.handler.provider';
+import { SearchAssetsQueryHandler } from '@domain/asset/application/query-handlers/search-assets.handler';
+import { ISearchAssetsQueryHandler } from '@domain/asset/application/query-handlers/search-assets.handler.provider';
 import { AssetController } from './asset.controller';
 
 describe('AssetController over HTTP', () => {

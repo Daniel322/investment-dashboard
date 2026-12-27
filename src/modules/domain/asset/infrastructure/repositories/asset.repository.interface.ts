@@ -1,8 +1,8 @@
 import { IContext } from '@common/context/context.interface';
 import { Result } from '@common/utils/result';
-import type { AssetSort } from '../../application/queries/asset-sort';
-import { AssetRecord } from '../../domain/asset.record';
-import { EAssetType } from '../../domain/e-asset-type';
+import type { AssetSort } from '@domain/asset/application/queries/asset-sort';
+import { AssetRecord } from '@domain/asset/domain/asset.record';
+import { EAssetType } from '@domain/asset/domain/e-asset-type';
 
 export const IAssetRepository = Symbol('IAssetRepository');
 

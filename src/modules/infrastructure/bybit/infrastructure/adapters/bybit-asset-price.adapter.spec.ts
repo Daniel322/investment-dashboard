@@ -4,8 +4,8 @@ import { Price } from '@common/value-objects/price';
 import { Result } from '@common/utils/result';
 import { AssetRecord } from '@domain/asset/domain/asset.record';
 import { EAssetType } from '@domain/asset/domain/e-asset-type';
-import { IBybitService } from '../../application/bybit.service.interface';
-import { BybitError } from '../services/bybit.error';
+import { IBybitService } from '@infrastructure/bybit/application/bybit.service.interface';
+import { BybitError } from '@infrastructure/bybit/infrastructure/services/bybit.error';
 import { BybitAssetPriceAdapter } from './bybit-asset-price.adapter';
 
 describe('BybitAssetPriceAdapter', () => {

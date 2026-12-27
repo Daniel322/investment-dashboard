@@ -9,8 +9,8 @@ import { AssetRecord } from '@domain/asset/domain/asset.record';
 import { EAssetType } from '@domain/asset/domain/e-asset-type';
 import { IAssetRepository } from '@domain/asset/infrastructure/repositories/asset.repository.interface';
 import { IEventPublisher } from '@domain/event/application/publishers/event.publisher.interface';
-import { CreateAssetCommand } from '../commands/create-asset.cmd';
-import { AssetCreatedEvent } from '../events/asset-created.event';
+import { CreateAssetCommand } from '@domain/asset/application/commands/create-asset.cmd';
+import { AssetCreatedEvent } from '@domain/asset/application/events/asset-created.event';
 import { CreateAssetCommandHandler } from './create-asset.handler';
 
 jest.mock('node:crypto', () => ({

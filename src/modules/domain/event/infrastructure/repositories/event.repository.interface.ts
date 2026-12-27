@@ -1,6 +1,9 @@
 import { IContext } from '@common/context/context.interface';
 import { Result } from '@common/utils/result';
-import { EventRecord, UnsavedEventRecord } from '../../domain/event.record';
+import {
+  EventRecord,
+  UnsavedEventRecord,
+} from '@domain/event/domain/event.record';
 
 export const IEventRepository = Symbol('IEventRepository');
 

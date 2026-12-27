@@ -1,13 +1,13 @@
 import { Module } from '@nestjs/common';
-import { IBybitService } from './application/bybit.service.interface';
-import { BybitAssetPriceAdapter } from './infrastructure/adapters/bybit-asset-price.adapter';
+import { IBybitService } from '@infrastructure/bybit/application/bybit.service.interface';
+import { BybitAssetPriceAdapter } from '@infrastructure/bybit/infrastructure/adapters/bybit-asset-price.adapter';
 import {
   bybitAssetPriceAdapterProvider,
   IBybitAssetPriceAdapter,
-} from './infrastructure/adapters/bybit-asset-price.adapter.provider';
-import { BybitController } from './infrastructure/controllers/bybit.controller';
-import { BybitService } from './infrastructure/services/bybit.service';
-import { bybitServiceProvider } from './infrastructure/services/bybit.service.provider';
+} from '@infrastructure/bybit/infrastructure/adapters/bybit-asset-price.adapter.provider';
+import { BybitController } from '@infrastructure/bybit/infrastructure/controllers/bybit.controller';
+import { BybitService } from '@infrastructure/bybit/infrastructure/services/bybit.service';
+import { bybitServiceProvider } from '@infrastructure/bybit/infrastructure/services/bybit.service.provider';
 
 @Module({
   controllers: [BybitController],

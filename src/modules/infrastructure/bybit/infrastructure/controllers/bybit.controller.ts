@@ -12,7 +12,7 @@ import { Price } from '@common/value-objects/price';
 import {
   BybitBalance,
   IBybitService,
-} from '../../application/bybit.service.interface';
+} from '@infrastructure/bybit/application/bybit.service.interface';
 
 @Controller('api/v1/mod/bybit')
 export class BybitController {

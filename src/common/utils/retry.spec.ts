@@ -1,4 +1,4 @@
-import { AppError } from '../errors/app.error';
+import { AppError } from '@common/errors/app.error';
 import { Result } from './result';
 import { Retry, RetryOptions } from './retry';
 

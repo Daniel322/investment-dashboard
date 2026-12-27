@@ -5,7 +5,7 @@ import { Result } from '@common/utils/result';
 import { Event } from '@domain/event/domain/event.model';
 import { EventRecord } from '@domain/event/domain/event.record';
 import { IEventRepository } from '@domain/event/infrastructure/repositories/event.repository.interface';
-import { IEventBus } from '../bus/event-bus.interface';
+import { IEventBus } from '@domain/event/application/bus/event-bus.interface';
 import { IEventPublisher } from './event.publisher.interface';
 
 @Injectable()
