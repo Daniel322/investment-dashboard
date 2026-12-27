@@ -25,6 +25,7 @@ describe('SchedulerModule', () => {
   const JOBS: ReadonlyArray<readonly [name: string, type: EAssetType]> = [
     ['update-crypto-prices', EAssetType.Crypto],
     ['update-stock-prices', EAssetType.Stock],
+    ['update-bond-prices', EAssetType.Bond],
   ];
   let registry: SchedulerRegistry;
   let app: INestApplication;

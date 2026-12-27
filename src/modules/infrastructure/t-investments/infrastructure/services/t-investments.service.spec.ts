@@ -332,7 +332,8 @@ describe('TInvestmentsService', () => {
       expect(result.value).toEqual([
         { figi: 'BBG004730N88', price: '285.5', time: now },
       ]);
-    });    it('fails on a response of an unexpected shape', async () => {
+    });
+    it('fails on a response of an unexpected shape', async () => {
       getClosePrices.mockResolvedValue(null);
 
       const result = await service.getClosePrices(context, ['BBG004730N88']);
@@ -515,9 +516,7 @@ describe('TInvestmentsService', () => {
       const result = await service.getBond(context, 'BBG00R4XKV58');
 
       expect(result.isExceptional()).toBe(true);
-      expect(result.exception.message).toBe(
-        'Bond BBG00R4XKV58 has no nominal',
-      );
+      expect(result.exception.message).toBe('Bond BBG00R4XKV58 has no nominal');
     });
 
     it('returns the T-Invest error', async () => {

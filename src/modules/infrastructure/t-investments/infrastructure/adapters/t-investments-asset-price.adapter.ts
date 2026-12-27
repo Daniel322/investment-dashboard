@@ -96,7 +96,11 @@ const RUB = 'RUB';
  */
 @Injectable()
 export class TInvestmentsAssetPriceAdapter implements IAssetPriceAdapter {
-  public readonly assetTypes = [EAssetType.Stock, EAssetType.Gold, EAssetType.Bond];
+  public readonly assetTypes = [
+    EAssetType.Stock,
+    EAssetType.Gold,
+    EAssetType.Bond,
+  ];
 
   private readonly logger = new Logger(TInvestmentsAssetPriceAdapter.name);
 

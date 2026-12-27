@@ -147,7 +147,9 @@ describe('TInvestmentsAssetPriceAdapter', () => {
       .fn()
       .mockImplementation((_context: IContext, figi: string) =>
         Promise.resolve(
-          Result.success(INSTRUMENTS.find((item) => item.figi === figi) ?? APPLE),
+          Result.success(
+            INSTRUMENTS.find((item) => item.figi === figi) ?? APPLE,
+          ),
         ),
       );
     // По умолчанию BondBy не нужен: вызывают только тесты облигаций.
@@ -366,9 +368,7 @@ describe('TInvestmentsAssetPriceAdapter', () => {
       leaveMainBoards('RU000A10FJS0');
       findInstruments.mockImplementation((_context, query) =>
         Promise.resolve(
-          Result.success(
-            query === 'RU000A10FJS0' ? BOND_MODES : search(query),
-          ),
+          Result.success(query === 'RU000A10FJS0' ? BOND_MODES : search(query)),
         ),
       );
       getBond.mockResolvedValue(
@@ -736,7 +736,8 @@ function sberMode(
 function fundMode(
   figi: string,
   classCode: string,
-): TInvestmentsInstrumentShort {  return {
+): TInvestmentsInstrumentShort {
+  return {
     figi,
     ticker: 'FUND',
     name: 'Фонд',
