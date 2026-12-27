@@ -1,6 +1,9 @@
 import { Module } from '@nestjs/common';
 import { EventModule } from '@domain/event/event.module';
-import { ExchangeRates, IExchangeRates } from '@domain/asset/application/currency/exchange-rates';
+import {
+  ExchangeRates,
+  IExchangeRates,
+} from '@domain/asset/application/currency/exchange-rates';
 import { exchangeRatesProvider } from '@domain/asset/application/currency/exchange-rates.provider';
 import { CreateAssetCommandHandler } from '@domain/asset/application/command-handlers/create-asset.handler';
 import {

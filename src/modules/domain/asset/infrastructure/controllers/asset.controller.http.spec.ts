@@ -10,6 +10,7 @@ import {
 } from '@domain/asset/application/queries/asset-sort';
 import { AssetRecord } from '@domain/asset/domain/asset.record';
 import { EAssetType } from '@domain/asset/domain/e-asset-type';
+import { ECurrency } from '@domain/asset/domain/e-currency';
 import { ICreateAssetCommandHandler } from '@domain/asset/application/command-handlers/create-asset.handler.provider';
 import { CreateAssetCommandHandler } from '@domain/asset/application/command-handlers/create-asset.handler';
 import { CreateAssetCommand } from '@domain/asset/application/commands/create-asset.cmd';
@@ -29,8 +30,8 @@ describe('AssetController over HTTP', () => {
 
   beforeEach(async () => {
     createAsset = jest.fn().mockResolvedValue(Result.success(createRecord()));
-    list = jest.fn().mockResolvedValue(Result.success([createRecord()]));
-    search = jest.fn().mockResolvedValue(Result.success([createRecord()]));
+    list = jest.fn().mockResolvedValue(Result.success([createView()]));
+    search = jest.fn().mockResolvedValue(Result.success([createView()]));
     jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     const moduleRef = await Test.createTestingModule({
       controllers: [AssetController],
@@ -95,6 +96,7 @@ describe('AssetController over HTTP', () => {
           50,
           0,
           new AssetSort(EAssetSortField.Name, false),
+          ECurrency.Usd,
         ),
       );
     });
@@ -112,8 +114,34 @@ describe('AssetController over HTTP', () => {
           10,
           20,
           new AssetSort(EAssetSortField.Price, true),
+          ECurrency.Usd,
         ),
       );
+    });
+
+    it('passes the requested currency', async () => {
+      await request(app.getHttpServer())
+        .get('/api/v1/assets/list?currency=rub')
+        .expect(200)
+        .expect([createView()]);
+
+      expect(list.mock.calls[0]?.[1]).toEqual(
+        new ListAssetsQuery(
+          undefined,
+          50,
+          0,
+          new AssetSort(EAssetSortField.Name, false),
+          ECurrency.Rub,
+        ),
+      );
+    });
+
+    it('rejects an unknown currency with 400', async () => {
+      await request(app.getHttpServer())
+        .get('/api/v1/assets/list?currency=gbp')
+        .expect(400);
+
+      expect(list).not.toHaveBeenCalled();
     });
 
     it('ignores unknown query parameters', async () => {
@@ -127,6 +155,7 @@ describe('AssetController over HTTP', () => {
           50,
           0,
           new AssetSort(EAssetSortField.Name, false),
+          ECurrency.Usd,
         ),
       );
     });
@@ -161,6 +190,7 @@ describe('AssetController over HTTP', () => {
           5,
           0,
           new AssetSort(EAssetSortField.UpdatedAt, true),
+          ECurrency.Usd,
         ),
       );
     });
@@ -206,6 +236,7 @@ function createResponse(): Record<string, unknown> {
     type: EAssetType.Crypto,
     price: '100',
     rate: 1,
+    currency: 'usd',
     created_at: '2024-06-01T00:00:00.000Z',
     updated_at: '2024-06-01T00:00:00.000Z',
   };
@@ -222,4 +253,8 @@ function createRecord(): AssetRecord {
     created_at: new Date('2024-06-01T00:00:00.000Z'),
     updated_at: new Date('2024-06-01T00:00:00.000Z'),
   };
+}
+
+function createView(): Record<string, unknown> {
+  return { ...createResponse() };
 }

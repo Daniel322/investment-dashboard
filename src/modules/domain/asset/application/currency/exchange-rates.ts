@@ -46,9 +46,7 @@ export class ExchangeRates implements IExchangeRates {
         (record) => record.type === EAssetType.Cash,
       );
       if (cash.length === 0) {
-        return Result.fail(
-          new AppError(`Cash asset ${currency} is not found`),
-        );
+        return Result.fail(new AppError(`Cash asset ${currency} is not found`));
       }
 
       if (cash.length > 1) {

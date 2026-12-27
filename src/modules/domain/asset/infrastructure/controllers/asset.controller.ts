@@ -16,6 +16,7 @@ import { Context } from '@common/context/context';
 import { Price } from '@common/value-objects/price';
 import { Slug } from '@common/value-objects/slug';
 import type { AssetRecord } from '@domain/asset/domain/asset.record';
+import { ECurrency } from '@domain/asset/domain/e-currency';
 import { CreateAssetCommand } from '@domain/asset/application/commands/create-asset.cmd';
 import { CreateAssetCommandHandler } from '@domain/asset/application/command-handlers/create-asset.handler';
 import { ICreateAssetCommandHandler } from '@domain/asset/application/command-handlers/create-asset.handler.provider';
@@ -23,6 +24,7 @@ import { ListAssetsQuery } from '@domain/asset/application/queries/list-assets.q
 import { SearchAssetsQuery } from '@domain/asset/application/queries/search-assets.query';
 import { ListAssetsQueryHandler } from '@domain/asset/application/query-handlers/list-assets.handler';
 import { IListAssetsQueryHandler } from '@domain/asset/application/query-handlers/list-assets.handler.provider';
+import { AssetView } from '@domain/asset/application/currency/convert-price';
 import { SearchAssetsQueryHandler } from '@domain/asset/application/query-handlers/search-assets.handler';
 import { ISearchAssetsQueryHandler } from '@domain/asset/application/query-handlers/search-assets.handler.provider';
 import { parseSort } from '@domain/asset/infrastructure/controllers/dto/asset-page.dto';
@@ -30,7 +32,10 @@ import { CreateAssetDto } from '@domain/asset/infrastructure/controllers/dto/cre
 import { ListAssetsDto } from '@domain/asset/infrastructure/controllers/dto/list-assets.dto';
 import { SearchAssetsDto } from '@domain/asset/infrastructure/controllers/dto/search-assets.dto';
 
-type AssetResponse = Omit<AssetRecord, 'price'> & { price: Price };
+type AssetResponse = Omit<AssetRecord, 'price'> & {
+  price: Price;
+  currency: ECurrency;
+};
 
 @Controller('api/v1/assets')
 export class AssetController {
@@ -63,14 +68,14 @@ export class AssetController {
       throw new InternalServerErrorException(result.exception.message);
     }
 
-    return toAssetResponse(result.value);
+    return { ...toAssetResponse(result.value), currency: ECurrency.Usd };
   }
 
   @Get('list')
   public async list(
     @Query() query: ListAssetsDto,
     @Headers('x-request-id') requestId?: string,
-  ): Promise<AssetResponse[]> {
+  ): Promise<AssetView[]> {
     const context = new Context(requestId ?? randomUUID());
     const result = await this.listAssetsHandler.handle(
       context,
@@ -79,20 +84,21 @@ export class AssetController {
         query.limit,
         query.offset,
         parseSort(query.sort),
+        query.currency,
       ),
     );
     if (result.isExceptional()) {
       throw new InternalServerErrorException(result.exception.message);
     }
 
-    return result.value.map(toAssetResponse);
+    return result.value;
   }
 
   @Get('search')
   public async search(
     @Query() query: SearchAssetsDto,
     @Headers('x-request-id') requestId?: string,
-  ): Promise<AssetResponse[]> {
+  ): Promise<AssetView[]> {
     const context = new Context(requestId ?? randomUUID());
     const result = await this.searchAssetsHandler.handle(
       context,
@@ -101,13 +107,14 @@ export class AssetController {
         query.limit,
         query.offset,
         parseSort(query.sort),
+        query.currency,
       ),
     );
     if (result.isExceptional()) {
       throw new InternalServerErrorException(result.exception.message);
     }
 
-    return result.value.map(toAssetResponse);
+    return result.value;
   }
 
   private parseSlug(input: string): Slug {
@@ -134,5 +141,9 @@ export class AssetController {
 }
 
 function toAssetResponse(record: AssetRecord): AssetResponse {
-  return { ...record, price: Price.fromMinor(record.price) };
+  return {
+    ...record,
+    price: Price.fromMinor(record.price),
+    currency: ECurrency.Usd,
+  };
 }

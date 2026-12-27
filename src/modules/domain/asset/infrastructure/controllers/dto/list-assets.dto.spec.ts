@@ -24,6 +24,13 @@ describe('ListAssetsDto', () => {
       new AssetSort(EAssetSortField.Name, false),
     );
     expect(dto.type).toBeUndefined();
+    expect(dto.currency).toBe('usd');
+  });
+
+  it('keeps the requested currency', async () => {
+    const dto = await parse({ currency: 'rub' });
+
+    expect(dto.currency).toBe('rub');
   });
 
   it('converts limit and offset to numbers and keeps the type', async () => {
@@ -61,6 +68,8 @@ describe('ListAssetsDto', () => {
   it.each([
     ['an unknown type', { type: 'crypto1' }],
     ['an empty type', { type: '' }],
+    ['an unknown currency', { currency: 'gbp' }],
+    ['an empty currency', { currency: '' }],
     ['a zero limit', { limit: '0' }],
     ['a limit above 100', { limit: '101' }],
     ['a fractional limit', { limit: '1.5' }],

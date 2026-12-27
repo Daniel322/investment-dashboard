@@ -59,9 +59,7 @@ describe('ExchangeRates', () => {
   });
 
   it('fails when the cash price is not positive', async () => {
-    findBySlug.mockResolvedValue(
-      Result.success([createCash({ price: 0 })]),
-    );
+    findBySlug.mockResolvedValue(Result.success([createCash({ price: 0 })]));
 
     const result = await rates.rate(context, ECurrency.Rub);
 
@@ -82,9 +80,7 @@ describe('ExchangeRates', () => {
   });
 });
 
-function repositoryFake(
-  methods: Partial<IAssetRepository>,
-): IAssetRepository {
+function repositoryFake(methods: Partial<IAssetRepository>): IAssetRepository {
   return {
     save: jest.fn(),
     findById: jest.fn(),
@@ -94,7 +90,7 @@ function repositoryFake(
     list: jest.fn(),
     search: jest.fn(),
     ...methods,
-  } as unknown as IAssetRepository;
+  };
 }
 
 function createCash(overrides: Partial<AssetRecord> = {}): AssetRecord {
