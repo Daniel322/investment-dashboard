@@ -9,7 +9,7 @@ import { ECurrency } from '@domain/asset/domain/e-currency';
 import { AssetRecord } from '@domain/asset/domain/asset.record';
 import { EAssetType } from '@domain/asset/domain/e-asset-type';
 import { IAssetRepository } from '@domain/asset/infrastructure/repositories/asset.repository.interface';
-import { IExchangeRates } from '@domain/asset/application/currency/exchange-rates';
+import { IExchangeRates } from '@domain/asset/application/currency/exchange-rates.interface';
 import { ListAssetsQuery } from '@domain/asset/application/queries/list-assets.query';
 import { ListAssetsQueryHandler } from './list-assets.handler';
 

@@ -1,5 +1,5 @@
 import { AssetSort } from './asset-sort';
-import { ECurrency } from '../../domain/e-currency';
+import { ECurrency } from '@domain/asset/domain/e-currency';
 
 /** Страница ассетов, в type, slug или name которых встречается текст. */
 export class SearchAssetsQuery {

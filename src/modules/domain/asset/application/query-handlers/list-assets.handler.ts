@@ -2,11 +2,11 @@ import { Inject, Injectable } from '@nestjs/common';
 import { IContext } from '@common/context/context.interface';
 import { QueryHandler } from '@common/query-handler/query.handler';
 import { Result } from '@common/utils/result';
-import { IExchangeRates } from '@domain/asset/application/currency/exchange-rates';
+import { IExchangeRates } from '@domain/asset/application/currency/exchange-rates.interface';
 import { toView } from '@domain/asset/application/currency/convert-price';
 import { AssetView } from '@domain/asset/application/currency/convert-price';
 import { IAssetRepository } from '@domain/asset/infrastructure/repositories/asset.repository.interface';
-import { ListAssetsQuery } from '../queries/list-assets.query';
+import { ListAssetsQuery } from '@domain/asset/application/queries/list-assets.query';
 
 @Injectable()
 export class ListAssetsQueryHandler implements QueryHandler<

@@ -1,6 +1,6 @@
 import { AssetSort } from './asset-sort';
-import { EAssetType } from '../../domain/e-asset-type';
-import { ECurrency } from '../../domain/e-currency';
+import { EAssetType } from '@domain/asset/domain/e-asset-type';
+import { ECurrency } from '@domain/asset/domain/e-currency';
 
 /** Страница списка ассетов, возможно только одного типа, в валюте ответа. */
 export class ListAssetsQuery {

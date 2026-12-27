@@ -4,16 +4,10 @@ import { IContext } from '@common/context/context.interface';
 import { AppError } from '@common/errors/app.error';
 import { Result } from '@common/utils/result';
 import { Price } from '@common/value-objects/price';
+import { IExchangeRates } from '@domain/asset/application/currency/exchange-rates.interface';
 import { ECurrency } from '@domain/asset/domain/e-currency';
 import { EAssetType } from '@domain/asset/domain/e-asset-type';
 import { IAssetRepository } from '@domain/asset/infrastructure/repositories/asset.repository.interface';
-
-export const IExchangeRates = Symbol('IExchangeRates');
-
-/** Источник курса: цена единицы валюты в долларах. */
-export type IExchangeRates = {
-  rate(context: IContext, currency: ECurrency): Promise<Result<Decimal, Error>>;
-};
 
 /**
  * Курс из цены ассета наличных: рубль стоит 0,011523 $, значит за доллар

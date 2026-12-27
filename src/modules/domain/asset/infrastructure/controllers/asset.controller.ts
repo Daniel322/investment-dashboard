@@ -68,7 +68,7 @@ export class AssetController {
       throw new InternalServerErrorException(result.exception.message);
     }
 
-    return { ...toAssetResponse(result.value), currency: ECurrency.Usd };
+    return toAssetResponse(result.value);
   }
 
   @Get('list')

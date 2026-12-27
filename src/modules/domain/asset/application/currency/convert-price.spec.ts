@@ -39,4 +39,11 @@ describe('convertPrice', () => {
 
     expect(result.toString()).toBe('0.33333333333333333333');
   });
+
+  it('throws on a zero or negative rate', () => {
+    const price = Price.fromDecimal('100').value;
+
+    expect(() => convertPrice(price, new Decimal(0))).toThrow(TypeError);
+    expect(() => convertPrice(price, new Decimal('-1'))).toThrow(TypeError);
+  });
 });

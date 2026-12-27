@@ -6,9 +6,14 @@ import { AssetRecord } from '@domain/asset/domain/asset.record';
 /**
  * Делит долларовую цену на курс валюты: цену единицы валюты в её собственной
  * валюте это превращает в ровно 1. Деление, а не умножение на перевёрнутый
- * курс: частное выходит точным десятичным числом без экспоненты.
+ * курс: частное выходит точным десятичным числом без экспоненты (точность
+ * decimal.js — 20 значащих цифр).
  */
 export function convertPrice(price: Price, rate: Decimal): Price {
+  if (!rate.greaterThan(0)) {
+    throw new TypeError(`Rate must be positive, got ${rate.toString()}`);
+  }
+
   const converted = new Decimal(price.toString()).div(rate);
 
   return Price.fromDecimal(converted.toFixed()).value;
