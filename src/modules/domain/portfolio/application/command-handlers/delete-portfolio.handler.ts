@@ -9,8 +9,8 @@ import { Transactional } from '@infrastructure/database/transactional.decorator'
 import type { PortfolioRecord } from '@domain/portfolio/domain/portfolio.record';
 import { IPortfolioRepository } from '@domain/portfolio/infrastructure/repositories/portfolio.repository.interface';
 import { IEventPublisher } from '@domain/event/application/publishers/event.publisher.interface';
-import { DeletePortfolioCommand } from '../commands/delete-portfolio.cmd';
-import { PortfolioDeletedEvent } from '../events/portfolio-deleted.event';
+import { DeletePortfolioCommand } from '@domain/portfolio/application/commands/delete-portfolio.cmd';
+import { PortfolioDeletedEvent } from '@domain/portfolio/application/events/portfolio-deleted.event';
 
 @Injectable()
 export class DeletePortfolioCommandHandler implements CommandHandler<

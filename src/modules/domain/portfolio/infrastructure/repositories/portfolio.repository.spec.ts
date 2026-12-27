@@ -2,7 +2,7 @@ import { IContext } from '@common/context/context.interface';
 import { AppError } from '@common/errors/app.error';
 import { Result } from '@common/utils/result';
 import { IDatabaseConnection } from '@infrastructure/database/database.interface';
-import { PortfolioRecord } from '../../domain/portfolio.record';
+import { PortfolioRecord } from '@domain/portfolio/domain/portfolio.record';
 import {
   PORTFOLIO_TREE_LOCK_KEY,
   PORTFOLIO_TREE_LOCK_QUERY,

@@ -3,14 +3,14 @@ import { Test } from '@nestjs/testing';
 import { IDatabaseConnection } from '@infrastructure/database/database.interface';
 import { IEventPublisher } from '@domain/event/application/publishers/event.publisher.interface';
 import { EventModule } from '@domain/event/event.module';
-import { ICreatePortfolioCommandHandler } from './application/command-handlers/create-portfolio.handler.provider';
-import { IDeletePortfolioCommandHandler } from './application/command-handlers/delete-portfolio.handler.provider';
-import { IUpdatePortfolioCommandHandler } from './application/command-handlers/update-portfolio.handler.provider';
-import { IGetPortfolioQueryHandler } from './application/query-handlers/get-portfolio.handler.provider';
-import { IGetPortfolioTreeQueryHandler } from './application/query-handlers/get-portfolio-tree.handler.provider';
-import { IListPortfoliosQueryHandler } from './application/query-handlers/list-portfolios.handler.provider';
-import { IPortfolioRepository } from './infrastructure/repositories/portfolio.repository.interface';
-import { PortfolioController } from './infrastructure/controllers/portfolio.controller';
+import { ICreatePortfolioCommandHandler } from '@domain/portfolio/application/command-handlers/create-portfolio.handler.provider';
+import { IDeletePortfolioCommandHandler } from '@domain/portfolio/application/command-handlers/delete-portfolio.handler.provider';
+import { IUpdatePortfolioCommandHandler } from '@domain/portfolio/application/command-handlers/update-portfolio.handler.provider';
+import { IGetPortfolioQueryHandler } from '@domain/portfolio/application/query-handlers/get-portfolio.handler.provider';
+import { IGetPortfolioTreeQueryHandler } from '@domain/portfolio/application/query-handlers/get-portfolio-tree.handler.provider';
+import { IListPortfoliosQueryHandler } from '@domain/portfolio/application/query-handlers/list-portfolios.handler.provider';
+import { IPortfolioRepository } from '@domain/portfolio/infrastructure/repositories/portfolio.repository.interface';
+import { PortfolioController } from '@domain/portfolio/infrastructure/controllers/portfolio.controller';
 import { PortfolioModule } from './portfolio.module';
 
 // Пакет @nestjs/config собран как ESM и не загружается в Jest.

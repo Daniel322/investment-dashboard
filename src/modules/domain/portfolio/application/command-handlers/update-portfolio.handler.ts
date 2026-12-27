@@ -10,7 +10,7 @@ import { Transactional } from '@infrastructure/database/transactional.decorator'
 import { Portfolio } from '@domain/portfolio/domain/portfolio.model';
 import type { PortfolioRecord } from '@domain/portfolio/domain/portfolio.record';
 import { IPortfolioRepository } from '@domain/portfolio/infrastructure/repositories/portfolio.repository.interface';
-import { UpdatePortfolioCommand } from '../commands/update-portfolio.cmd';
+import { UpdatePortfolioCommand } from '@domain/portfolio/application/commands/update-portfolio.cmd';
 
 @Injectable()
 export class UpdatePortfolioCommandHandler implements CommandHandler<

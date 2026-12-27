@@ -7,8 +7,8 @@ import { IDatabaseConnection } from '@infrastructure/database/database.interface
 import { PortfolioRecord } from '@domain/portfolio/domain/portfolio.record';
 import { IPortfolioRepository } from '@domain/portfolio/infrastructure/repositories/portfolio.repository.interface';
 import { IEventPublisher } from '@domain/event/application/publishers/event.publisher.interface';
-import { CreatePortfolioCommand } from '../commands/create-portfolio.cmd';
-import { PortfolioCreatedEvent } from '../events/portfolio-created.event';
+import { CreatePortfolioCommand } from '@domain/portfolio/application/commands/create-portfolio.cmd';
+import { PortfolioCreatedEvent } from '@domain/portfolio/application/events/portfolio-created.event';
 import { CreatePortfolioCommandHandler } from './create-portfolio.handler';
 
 jest.mock('node:crypto', () => ({

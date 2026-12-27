@@ -2,7 +2,7 @@ import { IContext } from '@common/context/context.interface';
 import { Result } from '@common/utils/result';
 import { PortfolioRecord } from '@domain/portfolio/domain/portfolio.record';
 import { IPortfolioRepository } from '@domain/portfolio/infrastructure/repositories/portfolio.repository.interface';
-import { ListPortfoliosQuery } from '../queries/list-portfolios.query';
+import { ListPortfoliosQuery } from '@domain/portfolio/application/queries/list-portfolios.query';
 import { ListPortfoliosQueryHandler } from './list-portfolios.handler';
 
 describe('ListPortfoliosQueryHandler', () => {

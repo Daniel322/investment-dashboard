@@ -6,9 +6,9 @@ import { PortfolioRecord } from '@domain/portfolio/domain/portfolio.record';
 import {
   buildPortfolioTree,
   flattenPortfolioTree,
-} from '../queries/portfolio-tree';
+} from '@domain/portfolio/application/queries/portfolio-tree';
 import { IPortfolioRepository } from '@domain/portfolio/infrastructure/repositories/portfolio.repository.interface';
-import { ListPortfoliosQuery } from '../queries/list-portfolios.query';
+import { ListPortfoliosQuery } from '@domain/portfolio/application/queries/list-portfolios.query';
 
 @Injectable()
 export class ListPortfoliosQueryHandler implements QueryHandler<

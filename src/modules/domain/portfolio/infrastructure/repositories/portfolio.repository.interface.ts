@@ -1,6 +1,6 @@
 import { IContext } from '@common/context/context.interface';
 import { Result } from '@common/utils/result';
-import { PortfolioRecord } from '../../domain/portfolio.record';
+import { PortfolioRecord } from '@domain/portfolio/domain/portfolio.record';
 
 export const IPortfolioRepository = Symbol('IPortfolioRepository');
 

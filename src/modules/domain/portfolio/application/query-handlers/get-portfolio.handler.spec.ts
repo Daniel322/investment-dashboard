@@ -3,7 +3,7 @@ import { NotFoundError } from '@common/errors/not-found.error';
 import { Result } from '@common/utils/result';
 import { PortfolioRecord } from '@domain/portfolio/domain/portfolio.record';
 import { IPortfolioRepository } from '@domain/portfolio/infrastructure/repositories/portfolio.repository.interface';
-import { GetPortfolioQuery } from '../queries/get-portfolio.query';
+import { GetPortfolioQuery } from '@domain/portfolio/application/queries/get-portfolio.query';
 import { GetPortfolioQueryHandler } from './get-portfolio.handler';
 
 describe('GetPortfolioQueryHandler', () => {

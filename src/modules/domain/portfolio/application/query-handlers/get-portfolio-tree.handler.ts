@@ -5,9 +5,9 @@ import { Result } from '@common/utils/result';
 import {
   buildPortfolioTree,
   PortfolioTreeNode,
-} from '../queries/portfolio-tree';
+} from '@domain/portfolio/application/queries/portfolio-tree';
 import { IPortfolioRepository } from '@domain/portfolio/infrastructure/repositories/portfolio.repository.interface';
-import { GetPortfolioTreeQuery } from '../queries/get-portfolio-tree.query';
+import { GetPortfolioTreeQuery } from '@domain/portfolio/application/queries/get-portfolio-tree.query';
 
 @Injectable()
 export class GetPortfolioTreeQueryHandler implements QueryHandler<

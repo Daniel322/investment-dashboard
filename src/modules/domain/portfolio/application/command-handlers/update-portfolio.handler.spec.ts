@@ -7,7 +7,7 @@ import { IDatabaseConnection } from '@infrastructure/database/database.interface
 import { PortfolioRecord } from '@domain/portfolio/domain/portfolio.record';
 import { IPortfolioRepository } from '@domain/portfolio/infrastructure/repositories/portfolio.repository.interface';
 import { IEventPublisher } from '@domain/event/application/publishers/event.publisher.interface';
-import { UpdatePortfolioCommand } from '../commands/update-portfolio.cmd';
+import { UpdatePortfolioCommand } from '@domain/portfolio/application/commands/update-portfolio.cmd';
 import { UpdatePortfolioCommandHandler } from './update-portfolio.handler';
 
 describe('UpdatePortfolioCommandHandler', () => {

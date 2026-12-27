@@ -10,8 +10,8 @@ import { Portfolio } from '@domain/portfolio/domain/portfolio.model';
 import type { PortfolioRecord } from '@domain/portfolio/domain/portfolio.record';
 import { IPortfolioRepository } from '@domain/portfolio/infrastructure/repositories/portfolio.repository.interface';
 import { IEventPublisher } from '@domain/event/application/publishers/event.publisher.interface';
-import { CreatePortfolioCommand } from '../commands/create-portfolio.cmd';
-import { PortfolioCreatedEvent } from '../events/portfolio-created.event';
+import { CreatePortfolioCommand } from '@domain/portfolio/application/commands/create-portfolio.cmd';
+import { PortfolioCreatedEvent } from '@domain/portfolio/application/events/portfolio-created.event';
 
 @Injectable()
 export class CreatePortfolioCommandHandler implements CommandHandler<

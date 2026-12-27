@@ -6,8 +6,8 @@ import { IDatabaseConnection } from '@infrastructure/database/database.interface
 import { PortfolioRecord } from '@domain/portfolio/domain/portfolio.record';
 import { IPortfolioRepository } from '@domain/portfolio/infrastructure/repositories/portfolio.repository.interface';
 import { IEventPublisher } from '@domain/event/application/publishers/event.publisher.interface';
-import { DeletePortfolioCommand } from '../commands/delete-portfolio.cmd';
-import { PortfolioDeletedEvent } from '../events/portfolio-deleted.event';
+import { DeletePortfolioCommand } from '@domain/portfolio/application/commands/delete-portfolio.cmd';
+import { PortfolioDeletedEvent } from '@domain/portfolio/application/events/portfolio-deleted.event';
 import { DeletePortfolioCommandHandler } from './delete-portfolio.handler';
 
 describe('DeletePortfolioCommandHandler', () => {

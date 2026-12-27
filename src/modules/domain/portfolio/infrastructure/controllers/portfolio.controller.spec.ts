@@ -7,22 +7,22 @@ import {
 import { Result } from '@common/utils/result';
 import { ConflictError } from '@common/errors/conflict.error';
 import { NotFoundError } from '@common/errors/not-found.error';
-import { PortfolioRecord } from '../../domain/portfolio.record';
-import { CreatePortfolioCommand } from '../../application/commands/create-portfolio.cmd';
-import { DeletePortfolioCommand } from '../../application/commands/delete-portfolio.cmd';
-import { UpdatePortfolioCommand } from '../../application/commands/update-portfolio.cmd';
-import { CreatePortfolioCommandHandler } from '../../application/command-handlers/create-portfolio.handler';
-import { DeletePortfolioCommandHandler } from '../../application/command-handlers/delete-portfolio.handler';
-import { UpdatePortfolioCommandHandler } from '../../application/command-handlers/update-portfolio.handler';
-import { GetPortfolioQuery } from '../../application/queries/get-portfolio.query';
-import { GetPortfolioTreeQuery } from '../../application/queries/get-portfolio-tree.query';
-import { ListPortfoliosQuery } from '../../application/queries/list-portfolios.query';
-import { GetPortfolioQueryHandler } from '../../application/query-handlers/get-portfolio.handler';
-import { GetPortfolioTreeQueryHandler } from '../../application/query-handlers/get-portfolio-tree.handler';
-import { ListPortfoliosQueryHandler } from '../../application/query-handlers/list-portfolios.handler';
+import { PortfolioRecord } from '@domain/portfolio/domain/portfolio.record';
+import { CreatePortfolioCommand } from '@domain/portfolio/application/commands/create-portfolio.cmd';
+import { DeletePortfolioCommand } from '@domain/portfolio/application/commands/delete-portfolio.cmd';
+import { UpdatePortfolioCommand } from '@domain/portfolio/application/commands/update-portfolio.cmd';
+import { CreatePortfolioCommandHandler } from '@domain/portfolio/application/command-handlers/create-portfolio.handler';
+import { DeletePortfolioCommandHandler } from '@domain/portfolio/application/command-handlers/delete-portfolio.handler';
+import { UpdatePortfolioCommandHandler } from '@domain/portfolio/application/command-handlers/update-portfolio.handler';
+import { GetPortfolioQuery } from '@domain/portfolio/application/queries/get-portfolio.query';
+import { GetPortfolioTreeQuery } from '@domain/portfolio/application/queries/get-portfolio-tree.query';
+import { ListPortfoliosQuery } from '@domain/portfolio/application/queries/list-portfolios.query';
+import { GetPortfolioQueryHandler } from '@domain/portfolio/application/query-handlers/get-portfolio.handler';
+import { GetPortfolioTreeQueryHandler } from '@domain/portfolio/application/query-handlers/get-portfolio-tree.handler';
+import { ListPortfoliosQueryHandler } from '@domain/portfolio/application/query-handlers/list-portfolios.handler';
 import { PortfolioController } from './portfolio.controller';
-import { CreatePortfolioDto } from './dto/create-portfolio.dto';
-import { UpdatePortfolioDto } from './dto/update-portfolio.dto';
+import { CreatePortfolioDto } from '@domain/portfolio/infrastructure/controllers/dto/create-portfolio.dto';
+import { UpdatePortfolioDto } from '@domain/portfolio/infrastructure/controllers/dto/update-portfolio.dto';
 
 describe('PortfolioController', () => {
   let createPortfolio: jest.MockedFunction<
