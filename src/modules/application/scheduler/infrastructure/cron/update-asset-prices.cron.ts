@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import { Context } from '@common/context/context';
 import { EAssetType } from '@domain/asset/domain/e-asset-type';
-import { IUpdateAssetPricesCommandHandler } from '@application/scheduler/application/command-handlers/update-asset-prices.handler.provider';
 import { UpdateAssetPricesCommandHandler } from '@application/scheduler/application/command-handlers/update-asset-prices.handler';
 import { UpdateAssetPricesCommand } from '@application/scheduler/application/commands/update-asset-prices.cmd';
 
