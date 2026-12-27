@@ -37,6 +37,11 @@ const MARKETS: Partial<Record<EAssetType, Market>> = {
     types: ['INSTRUMENT_TYPE_CURRENCY'],
     classes: ['CETS'],
   },
+  // Корпоративные облигации живут в TQCB, ОФЗ — в TQOB; на TQBR их нет.
+  [EAssetType.Bond]: {
+    types: ['INSTRUMENT_TYPE_BOND'],
+    classes: ['TQCB', 'TQOB'],
+  },
 };
 
 const DOLLAR_MARKET: Market = {
@@ -61,7 +66,14 @@ const USD_TICKER = 'USD000UTSTOM';
 const MIN_FUZZY_TICKER_LENGTH = 3;
 
 /** Режимы торгов основных площадок; у основного режима приоритет. */
-const CLASS_PRIORITY: readonly string[] = ['TQBR', 'TQTF', 'SPBXM', 'CETS'];
+const CLASS_PRIORITY: readonly string[] = [
+  'TQBR',
+  'TQTF',
+  'SPBXM',
+  'TQCB',
+  'TQOB',
+  'CETS',
+];
 
 /** С классического FIGI начинается идентификатор основного инструмента бумаги. */
 const PRIMARY_FIGI_PREFIX = 'BBG';
@@ -84,7 +96,7 @@ const RUB = 'RUB';
  */
 @Injectable()
 export class TInvestmentsAssetPriceAdapter implements IAssetPriceAdapter {
-  public readonly assetTypes = [EAssetType.Stock, EAssetType.Gold];
+  public readonly assetTypes = [EAssetType.Stock, EAssetType.Gold, EAssetType.Bond];
 
   private readonly logger = new Logger(TInvestmentsAssetPriceAdapter.name);
 
@@ -134,6 +146,10 @@ export class TInvestmentsAssetPriceAdapter implements IAssetPriceAdapter {
         return Result.fail(instrument.exception);
       }
 
+      if (asset.type === EAssetType.Bond) {
+        return await this.bondPrice(context, ticker.value, instrument.value);
+      }
+
       // Валюту проверяем до запроса цены: если конвертировать её нечем, цена не нужна.
       const { currency, ticker: name } = instrument.value;
       const code = currency.toUpperCase();
@@ -148,10 +164,66 @@ export class TInvestmentsAssetPriceAdapter implements IAssetPriceAdapter {
         return Result.fail(quote.exception);
       }
 
-      return await this.toUsd(context, code === USD, quote.value);
+      return await this.toUsd(
+        context,
+        code === USD,
+        new Decimal(quote.value.price),
+      );
     } finally {
       context.endSection('t-investments-asset-price.adapter.get-price');
     }
+  }
+
+  /**
+   * Цена облигации: котировка идёт в процентах от номинала, и номинал каждый
+   * раз запрашивается заново — у бумаг с амортизацией он меняется. Валюты в
+   * результатах поиска у облигаций нет, поэтому и валюта, и номинал берутся
+   * из полного описания BondBy. Цена — чистая, без НКД, в валюте облигации;
+   * дальше она идёт в USD тем же путём, что рублёвые акции.
+   */
+  private async bondPrice(
+    context: IContext,
+    ticker: string,
+    instrument: TInvestmentsInstrument,
+  ): Promise<Result<Price, Error>> {
+    const bond = await this.service.getBond(context, instrument.figi);
+    if (bond.isExceptional()) {
+      return Result.fail(bond.exception);
+    }
+
+    const currency = bond.value.instrument.currency.toUpperCase();
+    if (currency !== USD && currency !== RUB) {
+      return Result.fail(
+        new AppError(
+          `Currency ${bond.value.instrument.currency} of ${ticker} is not supported`,
+        ),
+      );
+    }
+
+    const nominal = new Decimal(bond.value.nominal.value);
+    if (!nominal.greaterThan(0)) {
+      return Result.fail(
+        new AppError(
+          `The nominal ${bond.value.nominal.value} ${bond.value.nominal.currency} of ${ticker} is not positive`,
+        ),
+      );
+    }
+
+    if (bond.value.nominal.currency.toUpperCase() !== currency) {
+      return Result.fail(
+        new AppError(
+          `The nominal currency ${bond.value.nominal.currency} of ${ticker} differs from the bond currency ${currency}`,
+        ),
+      );
+    }
+
+    const quote = await this.quote(context, instrument);
+    if (quote.isExceptional()) {
+      return Result.fail(quote.exception);
+    }
+
+    const amount = new Decimal(quote.value.price).times(nominal).div(100);
+    return await this.toUsd(context, currency === USD, amount);
   }
 
   /** Тикер, по которому ищется инструмент: слаг ассета, а для золота — пара к рублю. */
@@ -280,11 +352,10 @@ export class TInvestmentsAssetPriceAdapter implements IAssetPriceAdapter {
   private async toUsd(
     context: IContext,
     inDollars: boolean,
-    quote: TInvestmentsPrice,
+    amount: Decimal,
   ): Promise<Result<Price, Error>> {
-    const price = new Decimal(quote.price);
     if (inDollars) {
-      return toPrice(price);
+      return toPrice(amount);
     }
 
     // Пересчёт округляется до центов: в таком виде цена и хранится.
@@ -292,7 +363,7 @@ export class TInvestmentsAssetPriceAdapter implements IAssetPriceAdapter {
     return rate.isExceptional()
       ? Result.fail(rate.exception)
       : toPrice(
-          price.div(rate.value).toDecimalPlaces(2, Decimal.ROUND_HALF_UP),
+          amount.div(rate.value).toDecimalPlaces(2, Decimal.ROUND_HALF_UP),
         );
   }
 
