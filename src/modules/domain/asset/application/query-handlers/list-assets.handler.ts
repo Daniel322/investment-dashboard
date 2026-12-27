@@ -2,7 +2,6 @@ import { Inject, Injectable } from '@nestjs/common';
 import { IContext } from '@common/context/context.interface';
 import { QueryHandler } from '@common/query-handler/query.handler';
 import { Result } from '@common/utils/result';
-import { AssetRecord } from '@domain/asset/domain/asset.record';
 import { IExchangeRates } from '@domain/asset/application/currency/exchange-rates';
 import { toView } from '@domain/asset/application/currency/convert-price';
 import { AssetView } from '@domain/asset/application/currency/convert-price';
