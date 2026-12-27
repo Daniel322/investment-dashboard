@@ -11,6 +11,8 @@ import {
 import { AssetRecord } from '@domain/asset/domain/asset.record';
 import { EAssetType } from '@domain/asset/domain/e-asset-type';
 import { ICreateAssetCommandHandler } from '@domain/asset/application/command-handlers/create-asset.handler.provider';
+import { CreateAssetCommandHandler } from '@domain/asset/application/command-handlers/create-asset.handler';
+import { CreateAssetCommand } from '@domain/asset/application/commands/create-asset.cmd';
 import { ListAssetsQuery } from '@domain/asset/application/queries/list-assets.query';
 import { SearchAssetsQuery } from '@domain/asset/application/queries/search-assets.query';
 import { ListAssetsQueryHandler } from '@domain/asset/application/query-handlers/list-assets.handler';
@@ -20,11 +22,13 @@ import { ISearchAssetsQueryHandler } from '@domain/asset/application/query-handl
 import { AssetController } from './asset.controller';
 
 describe('AssetController over HTTP', () => {
+  let createAsset: jest.MockedFunction<CreateAssetCommandHandler['handle']>;
   let list: jest.MockedFunction<ListAssetsQueryHandler['handle']>;
   let search: jest.MockedFunction<SearchAssetsQueryHandler['handle']>;
   let app: INestApplication<Server>;
 
   beforeEach(async () => {
+    createAsset = jest.fn().mockResolvedValue(Result.success(createRecord()));
     list = jest.fn().mockResolvedValue(Result.success([createRecord()]));
     search = jest.fn().mockResolvedValue(Result.success([createRecord()]));
     jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
@@ -38,7 +42,7 @@ describe('AssetController over HTTP', () => {
         },
         {
           provide: ICreateAssetCommandHandler,
-          useValue: { handle: jest.fn() },
+          useValue: { handle: createAsset },
         },
         { provide: IListAssetsQueryHandler, useValue: { handle: list } },
         { provide: ISearchAssetsQueryHandler, useValue: { handle: search } },
@@ -51,6 +55,28 @@ describe('AssetController over HTTP', () => {
   afterEach(async () => {
     await app.close();
     jest.restoreAllMocks();
+  });
+
+  describe('POST /api/v1/assets', () => {
+    it('creates a bond asset by its ISIN slug', async () => {
+      await request(app.getHttpServer())
+        .post('/api/v1/assets')
+        .set('x-request-id', 'request-1')
+        .send({
+          name: 'ОФЗ 26248',
+          slug: 'su26248rmfs3',
+          type: 'bond',
+          price: '1000',
+          rate: 0,
+        })
+        .expect(201);
+
+      expect(createAsset).toHaveBeenCalledTimes(1);
+      const command = createAsset.mock.calls[0]?.[1];
+      expect(command).toBeInstanceOf(CreateAssetCommand);
+      expect(command.type).toBe(EAssetType.Bond);
+      expect(command.slug.toString()).toBe('su26248rmfs3');
+    });
   });
 
   describe('GET /api/v1/assets/list', () => {
