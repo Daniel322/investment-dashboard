@@ -29,12 +29,11 @@ describe('DatabaseConnection', () => {
 
   describe('int8 parsing', () => {
     it('configures int8 (OID 20) to parse into a number', () => {
-      expect(types.setTypeParser).toHaveBeenCalledWith(
-        20,
-        expect.any(Function),
-      );
+      const setTypeParser = types.setTypeParser as unknown as jest.Mock;
 
-      const parser = types.setTypeParser.mock.calls.find(
+      expect(setTypeParser).toHaveBeenCalledWith(20, expect.any(Function));
+
+      const parser = setTypeParser.mock.calls.find(
         ([oid]) => oid === 20,
       )?.[1] as (value: string) => number;
       expect(parser('9754321000000')).toBe(9754321000000);
