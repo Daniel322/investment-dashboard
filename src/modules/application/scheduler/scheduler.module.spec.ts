@@ -26,6 +26,7 @@ describe('SchedulerModule', () => {
     ['update-crypto-prices', EAssetType.Crypto],
     ['update-stock-prices', EAssetType.Stock],
     ['update-bond-prices', EAssetType.Bond],
+    ['update-cash-prices', EAssetType.Cash],
   ];
   let registry: SchedulerRegistry;
   let app: INestApplication;

@@ -118,6 +118,18 @@ describe('TInvestmentsController over HTTP', () => {
       });
     });
 
+    it('passes the cash type', async () => {
+      await request(app.getHttpServer())
+        .get('/api/v1/mod/t-investments/prices/rub?type=cash')
+        .expect(200)
+        .expect({ ticker: 'RUB', type: 'cash', price: '3.57' });
+
+      expect(getPrice.mock.calls[0]?.[1]).toMatchObject({
+        slug: 'rub',
+        type: EAssetType.Cash,
+      });
+    });
+
     it('rejects a type the adapter does not serve with 400', async () => {
       await request(app.getHttpServer())
         .get('/api/v1/mod/t-investments/prices/btc?type=crypto')

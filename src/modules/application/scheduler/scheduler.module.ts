@@ -11,6 +11,7 @@ import {
 import { UpdateCryptoPricesCron } from '@application/scheduler/infrastructure/cron/update-crypto-prices.cron';
 import { UpdateStockPricesCron } from '@application/scheduler/infrastructure/cron/update-stock-prices.cron';
 import { UpdateBondPricesCron } from '@application/scheduler/infrastructure/cron/update-bond-prices.cron';
+import { UpdateCashPricesCron } from '@application/scheduler/infrastructure/cron/update-cash-prices.cron';
 
 @Module({
   imports: [
@@ -25,6 +26,7 @@ import { UpdateBondPricesCron } from '@application/scheduler/infrastructure/cron
     UpdateCryptoPricesCron,
     UpdateStockPricesCron,
     UpdateBondPricesCron,
+    UpdateCashPricesCron,
   ],
   exports: [IUpdateAssetPricesCommandHandler],
 })
