@@ -1,6 +1,8 @@
 import { IContext } from '@common/context/context.interface';
 import { Result } from '@common/utils/result';
 
+export const IPositionSource = Symbol('IPositionSource');
+
 /** Запись счёта: что и сколько лежит у приложения. */
 export type AccountPositionRecord = {
   /** Имя ассета, например "Bitcoin" или "BTC". */
@@ -17,11 +19,14 @@ export type AccountPositionRecord = {
 export type PositionSource = {
   /** Имя источника, например bybit или tintvest. */
   readonly name: string;
-  /** Записи счёта приложения. */
-  positions(context: IContext): Promise<Result<AccountPositionRecord[], Error>>;
+  /** Записи счёта приложения; accountId — счёт, если он у источника есть. */
+  positions(
+    context: IContext,
+    accountId: string | null,
+  ): Promise<Result<AccountPositionRecord[], Error>>;
 };
 
-export const IPositionSource = Symbol('IPositionSource');
+export const IPositionSources = Symbol('IPositionSources');
 
 /** Реестр источников позиций по имени. */
 export type IPositionSources = {

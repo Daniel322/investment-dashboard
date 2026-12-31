@@ -15,7 +15,11 @@ describe('BybitPositionSource', () => {
         { coin: 'USDT', quantity: '1000' },
       ]),
     );
-    source = new BybitPositionSource({ getPositions });
+    source = new BybitPositionSource({
+      getPositions,
+      getPrice: jest.fn(),
+      getBalance: jest.fn(),
+    });
   });
 
   it('is named bybit', () => {

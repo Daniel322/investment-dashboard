@@ -1,15 +1,12 @@
 import { AppError } from '@common/errors/app.error';
-import {
-  IPositionSource,
-  IPositionSources,
-} from './position-source.interface';
+import { IPositionSources, PositionSource } from './position-source.interface';
 
 /** Реестр источников позиций по имени. */
 export class PositionSources implements IPositionSources {
-  private readonly byName = new Map<string, IPositionSource>();
+  private readonly byName = new Map<string, PositionSource>();
 
   /** Повтор имени — ошибка сборки, поэтому бросается исключение. */
-  constructor(sources: readonly IPositionSource[]) {
+  constructor(sources: readonly PositionSource[]) {
     for (const source of sources) {
       if (this.byName.has(source.name)) {
         throw new AppError(`Two position sources claim name "${source.name}"`);
@@ -23,7 +20,7 @@ export class PositionSources implements IPositionSources {
     return [...this.byName.keys()];
   }
 
-  public forSource(name: string): IPositionSource | undefined {
+  public forSource(name: string): PositionSource | undefined {
     return this.byName.get(name);
   }
 }

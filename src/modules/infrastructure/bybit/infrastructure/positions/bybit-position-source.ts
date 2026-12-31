@@ -3,13 +3,13 @@ import { IContext } from '@common/context/context.interface';
 import { Result } from '@common/utils/result';
 import {
   AccountPositionRecord,
-  IPositionSource,
+  PositionSource,
 } from '@application/investment-providers/application/position-source.interface';
 import { IBybitService } from '@infrastructure/bybit/application/bybit.service.interface';
 
 /** Источник позиций Bybit: каждая монета — запись счёта типа crypto. */
 @Injectable()
-export class BybitPositionSource implements IPositionSource {
+export class BybitPositionSource implements PositionSource {
   public readonly name = 'bybit';
 
   constructor(

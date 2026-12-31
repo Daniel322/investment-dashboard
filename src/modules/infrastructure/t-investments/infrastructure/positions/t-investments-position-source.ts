@@ -7,7 +7,7 @@ import {
 } from '@infrastructure/t-investments/application/t-investments.service.interface';
 import {
   AccountPositionRecord,
-  IPositionSource,
+  PositionSource,
 } from '@application/investment-providers/application/position-source.interface';
 
 /** Типы инструментов, которые мапятся в ассеты. */
@@ -31,7 +31,7 @@ const GOLD_TICKER = 'GLDRUB_TOM';
  * записи типа cash с кодом валюты в слаге.
  */
 @Injectable()
-export class TInvestmentsPositionSource implements IPositionSource {
+export class TInvestmentsPositionSource implements PositionSource {
   public readonly name = 'tinvest';
 
   constructor(
@@ -84,16 +84,16 @@ export class TInvestmentsPositionSource implements IPositionSource {
     context: IContext,
     position: TInvestInstrumentPosition,
   ): Promise<AccountPositionRecord | undefined> {
-    const instrument = await this.service.getInstrument(
-      context,
-      position.figi,
-    );
+    const instrument = await this.service.getInstrument(context, position.figi);
     if (instrument.isExceptional() || instrument.value === undefined) {
       return undefined;
     }
 
     const kind = instrument.value.type;
-    if (kind === 'INSTRUMENT_TYPE_CURRENCY' && instrument.value.ticker !== GOLD_TICKER) {
+    if (
+      kind === 'INSTRUMENT_TYPE_CURRENCY' &&
+      instrument.value.ticker !== GOLD_TICKER
+    ) {
       // Валютная пара портфеля: наличные этой валюты уже в денежном блоке.
       return undefined;
     }

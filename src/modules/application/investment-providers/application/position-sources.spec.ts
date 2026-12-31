@@ -1,15 +1,10 @@
 import { AppError } from '@common/errors/app.error';
-import { IContext } from '@common/context/context.interface';
 import { Result } from '@common/utils/result';
-import {
-  IPositionSource,
-} from './position-source.interface';
+import { PositionSource } from './position-source.interface';
 import { PositionSources } from './position-sources';
 
 describe('PositionSources', () => {
-  const context = createContext();
-
-  const bybit: IPositionSource = {
+  const bybit: PositionSource = {
     name: 'bybit',
     positions: () => Promise.resolve(Result.success([])),
   };
@@ -27,21 +22,9 @@ describe('PositionSources', () => {
     );
   });
 
-  it('returns undefined for an unknown source name', async () => {
+  it('returns undefined for an unknown source name', () => {
     const sources = new PositionSources([bybit]);
 
     expect(sources.forSource('tinvest')).toBeUndefined();
-    void context;
   });
 });
-
-function createContext(): IContext {
-  return {
-    requestId: 'request-1',
-    getClient: () => undefined,
-    setClient: () => Result.success(),
-    clearClient: () => Result.success(),
-    startSection: () => Result.success(),
-    endSection: () => Result.success(),
-  };
-}
