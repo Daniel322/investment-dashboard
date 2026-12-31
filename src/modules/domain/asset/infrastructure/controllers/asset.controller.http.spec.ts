@@ -4,6 +4,8 @@ import { APP_PIPE } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { Result } from '@common/utils/result';
+import { NotFoundError } from '@common/errors/not-found.error';
+import { SetAssetPriceCommandHandler } from '@domain/asset/application/command-handlers/set-asset-price.handler';
 import {
   AssetSort,
   EAssetSortField,
@@ -12,6 +14,7 @@ import { AssetRecord } from '@domain/asset/domain/asset.record';
 import { EAssetType } from '@domain/asset/domain/e-asset-type';
 import { ECurrency } from '@domain/asset/domain/e-currency';
 import { ICreateAssetCommandHandler } from '@domain/asset/application/command-handlers/create-asset.handler.provider';
+import { ISetAssetPriceCommandHandler } from '@domain/asset/application/command-handlers/set-asset-price.handler.provider';
 import { CreateAssetCommandHandler } from '@domain/asset/application/command-handlers/create-asset.handler';
 import { CreateAssetCommand } from '@domain/asset/application/commands/create-asset.cmd';
 import { ListAssetsQuery } from '@domain/asset/application/queries/list-assets.query';
@@ -24,12 +27,14 @@ import { AssetController } from './asset.controller';
 
 describe('AssetController over HTTP', () => {
   let createAsset: jest.MockedFunction<CreateAssetCommandHandler['handle']>;
+  let setAssetPrice: jest.MockedFunction<SetAssetPriceCommandHandler['handle']>;
   let list: jest.MockedFunction<ListAssetsQueryHandler['handle']>;
   let search: jest.MockedFunction<SearchAssetsQueryHandler['handle']>;
   let app: INestApplication<Server>;
 
   beforeEach(async () => {
     createAsset = jest.fn().mockResolvedValue(Result.success(createRecord()));
+    setAssetPrice = jest.fn().mockResolvedValue(Result.success(createRecord()));
     list = jest.fn().mockResolvedValue(Result.success([createView()]));
     search = jest.fn().mockResolvedValue(Result.success([createView()]));
     jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
@@ -44,6 +49,10 @@ describe('AssetController over HTTP', () => {
         {
           provide: ICreateAssetCommandHandler,
           useValue: { handle: createAsset },
+        },
+        {
+          provide: ISetAssetPriceCommandHandler,
+          useValue: { handle: setAssetPrice },
         },
         { provide: IListAssetsQueryHandler, useValue: { handle: list } },
         { provide: ISearchAssetsQueryHandler, useValue: { handle: search } },
@@ -77,6 +86,61 @@ describe('AssetController over HTTP', () => {
       expect(command).toBeInstanceOf(CreateAssetCommand);
       expect(command.type).toBe(EAssetType.Bond);
       expect(command.slug.toString()).toBe('su26248rmfs3');
+    });
+  });
+
+  describe('PATCH /api/v1/assets/:id/price', () => {
+    it('sets the price and responds with the asset', async () => {
+      await request(app.getHttpServer())
+        .patch('/api/v1/assets/01890a5d-ac96-774b-bcce-b302099a8061/price')
+        .set('x-request-id', 'request-1')
+        .send({ price: '12.5' })
+        .expect(200)
+        .expect(createResponse());
+
+      expect(setAssetPrice).toHaveBeenCalledTimes(1);
+      const [context, command] = setAssetPrice.mock.calls[0] ?? [];
+      expect(context.requestId).toBe('request-1');
+      expect(command.id).toBe('01890a5d-ac96-774b-bcce-b302099a8061');
+      expect(command.price.minor).toBe(1250000000);
+    });
+
+    it('responds with 404 when the asset does not exist', async () => {
+      setAssetPrice.mockResolvedValue(
+        Result.fail(new NotFoundError('Asset missing not found')),
+      );
+
+      await request(app.getHttpServer())
+        .patch('/api/v1/assets/01890a5d-ac96-774b-bcce-b302099a8061/price')
+        .send({ price: '12.5' })
+        .expect(404);
+    });
+
+    it('responds with 500 when the handler fails', async () => {
+      setAssetPrice.mockResolvedValue(Result.fail(new Error('event failed')));
+
+      await request(app.getHttpServer())
+        .patch('/api/v1/assets/01890a5d-ac96-774b-bcce-b302099a8061/price')
+        .send({ price: '12.5' })
+        .expect(500);
+    });
+
+    it.each([
+      ['a non-uuid id', '/api/v1/assets/not-a-uuid/price', { price: '12.5' }],
+      [
+        'a non-numeric price',
+        '/api/v1/assets/01890a5d-ac96-774b-bcce-b302099a8061/price',
+        { price: 'abc' },
+      ],
+      [
+        'a negative price',
+        '/api/v1/assets/01890a5d-ac96-774b-bcce-b302099a8061/price',
+        { price: '-1' },
+      ],
+    ])('rejects %s with 400', async (_case, path, body) => {
+      await request(app.getHttpServer()).patch(path).send(body).expect(400);
+
+      expect(setAssetPrice).not.toHaveBeenCalled();
     });
   });
 

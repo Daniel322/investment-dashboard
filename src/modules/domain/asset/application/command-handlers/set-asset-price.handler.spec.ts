@@ -21,10 +21,9 @@ describe('SetAssetPriceCommandHandler', () => {
   beforeEach(() => {
     findById = jest.fn().mockResolvedValue(Result.success(createAsset()));
     publish = jest.fn().mockResolvedValue(Result.success({ id: 1 }));
-    handler = new SetAssetPriceCommandHandler(
-      repositoryFake({ findById }),
-      { publish },
-    );
+    handler = new SetAssetPriceCommandHandler(repositoryFake({ findById }), {
+      publish,
+    });
   });
 
   it('publishes the manual event and returns the re-read record', async () => {
@@ -102,9 +101,7 @@ describe('SetAssetPriceCommandHandler', () => {
     const result = await handler.handle(context, createCommand());
 
     expect(result.isExceptional()).toBe(true);
-    expect(result.exception.message).toBe(
-      'Price of asset-1 was not applied',
-    );
+    expect(result.exception.message).toBe('Price of asset-1 was not applied');
   });
 
   it('passes the repository error as is', async () => {
@@ -118,9 +115,7 @@ describe('SetAssetPriceCommandHandler', () => {
   });
 });
 
-function repositoryFake(
-  methods: Partial<IAssetRepository>,
-): IAssetRepository {
+function repositoryFake(methods: Partial<IAssetRepository>): IAssetRepository {
   return {
     save: jest.fn(),
     findById: jest.fn(),
@@ -135,10 +130,7 @@ function repositoryFake(
 }
 
 function createCommand(): SetAssetPriceCommand {
-  return new SetAssetPriceCommand(
-    'asset-1',
-    Price.fromDecimal('12.5').value,
-  );
+  return new SetAssetPriceCommand('asset-1', Price.fromDecimal('12.5').value);
 }
 
 function createAsset(overrides: Partial<AssetRecord> = {}): AssetRecord {

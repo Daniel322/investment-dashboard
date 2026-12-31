@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   InternalServerErrorException,
+  NotFoundException,
 } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { Result } from '@common/utils/result';
@@ -15,6 +16,8 @@ import Decimal from 'decimal.js';
 import { toView } from '@domain/asset/application/currency/convert-price';
 import { CreateAssetCommand } from '@domain/asset/application/commands/create-asset.cmd';
 import { CreateAssetCommandHandler } from '@domain/asset/application/command-handlers/create-asset.handler';
+import { SetAssetPriceCommandHandler } from '@domain/asset/application/command-handlers/set-asset-price.handler';
+import { NotFoundError } from '@common/errors/not-found.error';
 import { ListAssetsQuery } from '@domain/asset/application/queries/list-assets.query';
 import { SearchAssetsQuery } from '@domain/asset/application/queries/search-assets.query';
 import { ListAssetsQueryHandler } from '@domain/asset/application/query-handlers/list-assets.handler';
@@ -24,6 +27,66 @@ import { CreateAssetDto } from '@domain/asset/infrastructure/controllers/dto/cre
 import { ListAssetsDto } from '@domain/asset/infrastructure/controllers/dto/list-assets.dto';
 import { SearchAssetsDto } from '@domain/asset/infrastructure/controllers/dto/search-assets.dto';
 
+describe('AssetController set asset price', () => {
+  let setPrice: jest.MockedFunction<SetAssetPriceCommandHandler['handle']>;
+  let controller: AssetController;
+
+  beforeEach(() => {
+    setPrice = jest.fn().mockResolvedValue(Result.success(createRecord()));
+    controller = new AssetController(
+      handlerStub<CreateAssetCommandHandler>(jest.fn()),
+      handlerStub<SetAssetPriceCommandHandler>(setPrice),
+      handlerStub<ListAssetsQueryHandler>(jest.fn()),
+      handlerStub<SearchAssetsQueryHandler>(jest.fn()),
+    );
+  });
+
+  it('passes the id and the parsed price to the command', async () => {
+    const response = await controller.setPrice(
+      'asset-1',
+      { price: '12.5' },
+      'request-1',
+    );
+
+    const [context, command] = setPrice.mock.calls[0] ?? [];
+    expect(context?.requestId).toBe('request-1');
+    expect(command.id).toBe('asset-1');
+    expect(command.price.minor).toBe(1250000000);
+    expect(response.price.minor).toBe(10000000000);
+    expect(response.currency).toBe('usd');
+  });
+
+  it('responds with 404 when the asset is not found', async () => {
+    setPrice.mockResolvedValue(
+      Result.fail(new NotFoundError('Asset missing not found')),
+    );
+
+    await expect(
+      controller.setPrice('asset-1', { price: '12.5' }, 'request-1'),
+    ).rejects.toThrow(NotFoundException);
+  });
+
+  it('responds with 500 when the handler fails otherwise', async () => {
+    setPrice.mockResolvedValue(Result.fail(new Error('event failed')));
+
+    await expect(
+      controller.setPrice('asset-1', { price: '12.5' }, 'request-1'),
+    ).rejects.toThrow(InternalServerErrorException);
+  });
+
+  it.each([
+    ['a non-numeric price', { price: 'abc' }],
+    ['an empty price', { price: '' }],
+    ['a negative price', { price: '-1' }],
+  ])('rejects %s with 400', async (_case, body) => {
+    await expect(
+      controller.setPrice('asset-1', body, 'request-1'),
+    ).rejects.toThrow(BadRequestException);
+
+    expect(setPrice).not.toHaveBeenCalled();
+  });
+});
+
 describe('AssetController', () => {
   let handle: jest.MockedFunction<CreateAssetCommandHandler['handle']>;
   let controller: AssetController;
@@ -32,6 +95,7 @@ describe('AssetController', () => {
     handle = jest.fn().mockResolvedValue(Result.success(createRecord()));
     controller = new AssetController(
       handlerStub<CreateAssetCommandHandler>(handle),
+      handlerStub<SetAssetPriceCommandHandler>(jest.fn()),
       handlerStub<ListAssetsQueryHandler>(jest.fn()),
       handlerStub<SearchAssetsQueryHandler>(jest.fn()),
     );
@@ -110,6 +174,7 @@ describe('AssetController list and search', () => {
       );
     controller = new AssetController(
       handlerStub<CreateAssetCommandHandler>(jest.fn()),
+      handlerStub<SetAssetPriceCommandHandler>(jest.fn()),
       handlerStub<ListAssetsQueryHandler>(list),
       handlerStub<SearchAssetsQueryHandler>(search),
     );

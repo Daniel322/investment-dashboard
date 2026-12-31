@@ -45,9 +45,7 @@ export class SetAssetPriceCommandHandler implements CommandHandler<
         return Result.fail(found.exception);
       }
       if (found.value === undefined) {
-        return Result.fail(
-          new NotFoundError(`Asset ${command.id} not found`),
-        );
+        return Result.fail(new NotFoundError(`Asset ${command.id} not found`));
       }
 
       const published = await this.eventPublisher.publish(
@@ -66,9 +64,7 @@ export class SetAssetPriceCommandHandler implements CommandHandler<
         return Result.fail(reapplied.exception);
       }
       if (reapplied.value === undefined) {
-        return Result.fail(
-          new NotFoundError(`Asset ${command.id} not found`),
-        );
+        return Result.fail(new NotFoundError(`Asset ${command.id} not found`));
       }
       if (reapplied.value.price !== command.price.minor) {
         return Result.fail(
