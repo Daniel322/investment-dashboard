@@ -2,12 +2,14 @@ import { Inject, Injectable } from '@nestjs/common';
 import { IContext } from '@common/context/context.interface';
 import { QueryHandler } from '@common/query-handler/query.handler';
 import { Result } from '@common/utils/result';
-import { buildBalances } from '@domain/portfolio/application/queries/balances';
-import { BalancesView } from '@domain/portfolio/application/queries/balances';
+import {
+  BalancesView,
+  buildBalances,
+} from '@domain/portfolio/application/queries/balances';
 import { IAssetRepository } from '@domain/asset/infrastructure/repositories/asset.repository.interface';
 import { IPortfolioRepository } from '@domain/portfolio/infrastructure/repositories/portfolio.repository.interface';
 import { IPortfolioItemRepository } from '@domain/portfolio/infrastructure/repositories/portfolio-item.repository.interface';
-import { GetBalancesQuery } from '../queries/get-balances.query';
+import { GetBalancesQuery } from '@domain/portfolio/application/queries/get-balances.query';
 
 @Injectable()
 export class GetBalancesQueryHandler implements QueryHandler<

@@ -60,7 +60,7 @@ describe('buildBalances', () => {
     const zeroItem = createItem({
       id: 'item-2',
       asset_id: 'asset-2',
-      quantity: '5',
+      quantity: '5.000000000000000000',
     });
 
     const view = buildBalances(
@@ -81,6 +81,19 @@ describe('buildBalances', () => {
     ]);
   });
 
+  it('fails on an unreadable quantity of an unpriced item too', () => {
+    const zeroAsset = createAsset({ id: 'asset-2', price: 0 });
+    const brokenZero = createItem({
+      id: 'item-2',
+      asset_id: 'asset-2',
+      quantity: 'abc',
+    });
+
+    const view = buildBalances([PORTFOLIO], [brokenZero], [ASSET, zeroAsset]);
+
+    expect(view.isExceptional()).toBe(true);
+  });
+
   it('reports a missing asset as an unpriced item', () => {
     const lostItem = createItem({ id: 'item-2', asset_id: 'missing' });
 
@@ -95,6 +108,71 @@ describe('buildBalances', () => {
         quantity: '2',
       },
     ]);
+  });
+
+  it('folds totals bottom-up in a tree deeper than two levels', () => {
+    const middle = createPortfolio({
+      id: 'portfolio-2',
+      name: 'Middle',
+      parent_id: 'portfolio-1',
+    });
+    const leaf = createPortfolio({
+      id: 'portfolio-3',
+      name: 'Leaf',
+      parent_id: 'portfolio-2',
+    });
+    const middleItem = createItem({
+      id: 'item-2',
+      portfolio_id: 'portfolio-2',
+      quantity: '3',
+    });
+    const leafItem = createItem({
+      id: 'item-3',
+      portfolio_id: 'portfolio-3',
+      quantity: '4',
+    });
+
+    // Порядок списка — created_at ASC: parent, middle, leaf
+    const view = buildBalances(
+      [PORTFOLIO, middle, leaf],
+      [ITEM, middleItem, leafItem],
+      [ASSET],
+    );
+
+    expect(view.value?.total).toBe('9');
+    expect(view.value?.nodes).toHaveLength(1);
+    const rootNode = view.value?.nodes[0];
+    expect(rootNode?.total).toBe('9');
+    expect(rootNode?.unpriced).toBe(0);
+    expect(rootNode?.children).toHaveLength(1);
+    const middleNode = rootNode?.children[0];
+    expect(middleNode?.total).toBe('7');
+    expect(middleNode?.children).toHaveLength(1);
+    expect(middleNode?.children[0]?.total).toBe('4');
+  });
+
+  it('promotes a portfolio whose parent is missing to a root', () => {
+    const orphan = createPortfolio({
+      id: 'portfolio-2',
+      name: 'Orphan',
+      parent_id: 'missing',
+    });
+    const orphanItem = createItem({
+      id: 'item-2',
+      portfolio_id: 'portfolio-2',
+      quantity: '4',
+    });
+
+    const view = buildBalances(
+      [PORTFOLIO, orphan],
+      [ITEM, orphanItem],
+      [ASSET],
+    );
+
+    expect(view.value?.total).toBe('6');
+    expect(view.value?.nodes).toHaveLength(2);
+    expect(view.value?.nodes[1]?.id).toBe('portfolio-2');
+    expect(view.value?.nodes[1]?.total).toBe('4');
   });
 
   it('keeps the oldest price update time of the node items', () => {

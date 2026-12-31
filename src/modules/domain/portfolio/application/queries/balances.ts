@@ -57,16 +57,25 @@ export function buildBalances(
   const ownUnpriced = new Map<string, number>();
   const ownPriceUpdatedAt = new Map<string, Date>();
 
+  const quantities: Quantity[] = [];
   for (const item of items) {
+    const quantity = Quantity.fromDecimal(item.quantity);
+    if (quantity.isExceptional()) {
+      return Result.fail(quantity.exception);
+    }
+
+    quantities.push(quantity.value);
+  }
+
+  for (const [index, item] of items.entries()) {
     const asset = assetsById.get(item.asset_id);
-    const unpriced =
-      asset === undefined || Price.fromMinor(asset.price).minor === 0;
+    const unpriced = asset === undefined || asset.price === 0;
 
     if (unpriced) {
       unpricedItems.push({
         portfolio_id: item.portfolio_id,
         asset_id: item.asset_id,
-        quantity: item.quantity,
+        quantity: quantities[index].toString(),
       });
       ownUnpriced.set(
         item.portfolio_id,
@@ -75,12 +84,7 @@ export function buildBalances(
       continue;
     }
 
-    const quantity = Quantity.fromDecimal(item.quantity);
-    if (quantity.isExceptional()) {
-      return Result.fail(quantity.exception);
-    }
-
-    const value = Price.fromMinor(asset.price).times(quantity.value);
+    const value = Price.fromMinor(asset.price).times(quantities[index]);
     ownTotals.set(
       item.portfolio_id,
       value.plus(ownTotals.get(item.portfolio_id) ?? Price.fromMinor(0)),
@@ -110,6 +114,8 @@ export function buildBalances(
     });
   }
 
+  const childrenOf = new Map<string, BalanceNodeView[]>();
+  const roots: BalanceNodeView[] = [];
   for (const portfolio of portfolios) {
     const node = nodesById.get(portfolio.id);
     if (node === undefined) {
@@ -121,38 +127,45 @@ export function buildBalances(
         ? undefined
         : nodesById.get(portfolio.parent_id);
     if (parent === undefined) {
+      roots.push(node);
       continue;
     }
 
-    parent.total = Price.fromDecimal(parent.total)
-      .value.plus(Price.fromDecimal(node.total).value)
-      .toString();
-    parent.unpriced += node.unpriced;
-    parent.prices_updated_at = oldest(
-      parent.prices_updated_at,
-      node.prices_updated_at,
-    );
-    parent.children.push(node);
+    const siblings = childrenOf.get(parent.id) ?? [];
+    siblings.push(node);
+    childrenOf.set(parent.id, siblings);
+  }
+
+  // Свёртка снизу вверх: дети прибавляются к родителю до того, как родитель
+  // прибавится к своему, — порядок списка балансов не важен.
+  const fold = (node: BalanceNodeView): void => {
+    for (const child of childrenOf.get(node.id) ?? []) {
+      fold(child);
+      node.total = Price.fromDecimal(node.total)
+        .value.plus(Price.fromDecimal(child.total).value)
+        .toString();
+      node.unpriced += child.unpriced;
+      node.prices_updated_at = oldest(
+        node.prices_updated_at,
+        child.prices_updated_at,
+      );
+      node.children.push(child);
+    }
+  };
+  for (const root of roots) {
+    fold(root);
   }
 
   let total = Price.fromMinor(0);
-  for (const node of nodesById.values()) {
-    if (node.parent_id === null || !nodesById.has(node.parent_id)) {
-      total = total.plus(Price.fromDecimal(node.total).value);
-    }
+  for (const root of roots) {
+    total = total.plus(Price.fromDecimal(root.total).value);
   }
 
   return Result.success({
     currency: 'usd',
     total: total.toString(),
     unpriced_items: unpricedItems,
-    nodes: portfolios
-      .map((portfolio) => nodesById.get(portfolio.id))
-      .filter(
-        (node): node is BalanceNodeView =>
-          node !== undefined &&
-          (node.parent_id === null || !nodesById.has(node.parent_id)),
-      ),
+    nodes: roots,
   });
 }
 
