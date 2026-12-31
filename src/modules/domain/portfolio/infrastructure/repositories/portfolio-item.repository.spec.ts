@@ -214,6 +214,36 @@ describe('PortfolioItemRepository', () => {
     });
   });
 
+  describe('list', () => {
+    it('returns every item ordered by portfolio and creation', async () => {
+      const records = [
+        createRecord({ id: 'item-1', created_at: at(1) }),
+        createRecord({ id: 'item-2', created_at: at(2) }),
+      ];
+      query.mockResolvedValue(Result.success(records));
+
+      const result = await repository.list(context);
+
+      expect(calledSql(query)).toContain(
+        'ORDER BY portfolio_id ASC, created_at ASC, id ASC',
+      );
+      expect(calledSql(query)).not.toContain('FOR UPDATE');
+      expect(calledParams(query)).toEqual([]);
+      expect(result.isSuccess()).toBe(true);
+      expect(result.value).toEqual(records);
+    });
+
+    it('returns the database error', async () => {
+      const error = new Error('select failed');
+      query.mockResolvedValue(Result.fail(error));
+
+      const result = await repository.list(context);
+
+      expect(result.isExceptional()).toBe(true);
+      expect(result.exception).toBe(error);
+    });
+  });
+
   describe('deleteById', () => {
     it('deletes the row and returns it', async () => {
       const record = createRecord();

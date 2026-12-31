@@ -287,6 +287,7 @@ function assetFake(methods: Partial<IAssetRepository>): IAssetRepository {
   return {
     save: jest.fn(),
     findById: jest.fn(),
+    findByIds: jest.fn(),
     findBySlug: jest.fn(),
     findByName: jest.fn(),
     findByType: jest.fn(),
@@ -303,6 +304,7 @@ function itemFake(
     save: jest.fn(),
     findById: jest.fn(),
     findByIdForUpdate: jest.fn(),
+    list: jest.fn(),
     findByPortfolio: jest.fn(),
     deleteById: jest.fn(),
     ...methods,

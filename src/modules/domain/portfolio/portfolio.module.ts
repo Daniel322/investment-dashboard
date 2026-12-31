@@ -23,6 +23,8 @@ import { GetPortfolioItemQueryHandler } from '@domain/portfolio/application/quer
 import { getPortfolioItemQueryHandlerProvider } from '@domain/portfolio/application/query-handlers/get-portfolio-item.handler.provider';
 import { ListPortfolioItemsQueryHandler } from '@domain/portfolio/application/query-handlers/list-portfolio-items.handler';
 import { listPortfolioItemsQueryHandlerProvider } from '@domain/portfolio/application/query-handlers/list-portfolio-items.handler.provider';
+import { GetBalancesQueryHandler } from '@domain/portfolio/application/query-handlers/get-balances.handler';
+import { getBalancesQueryHandlerProvider } from '@domain/portfolio/application/query-handlers/get-balances.handler.provider';
 import { PortfolioController } from '@domain/portfolio/infrastructure/controllers/portfolio.controller';
 import { PortfolioItemController } from '@domain/portfolio/infrastructure/controllers/portfolio-item.controller';
 import { PortfolioRepository } from '@domain/portfolio/infrastructure/repositories/portfolio.repository';
@@ -62,6 +64,8 @@ import { portfolioItemRepositoryProvider } from '@domain/portfolio/infrastructur
     getPortfolioItemQueryHandlerProvider,
     ListPortfolioItemsQueryHandler,
     listPortfolioItemsQueryHandlerProvider,
+    GetBalancesQueryHandler,
+    getBalancesQueryHandlerProvider,
   ],
   exports: [IPortfolioRepository, IPortfolioItemRepository],
 })

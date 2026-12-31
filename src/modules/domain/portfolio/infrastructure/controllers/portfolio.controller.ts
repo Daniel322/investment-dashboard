@@ -35,6 +35,10 @@ import { GetPortfolioTreeQueryHandler } from '@domain/portfolio/application/quer
 import { IGetPortfolioTreeQueryHandler } from '@domain/portfolio/application/query-handlers/get-portfolio-tree.handler.provider';
 import { ListPortfoliosQueryHandler } from '@domain/portfolio/application/query-handlers/list-portfolios.handler';
 import { IListPortfoliosQueryHandler } from '@domain/portfolio/application/query-handlers/list-portfolios.handler.provider';
+import { GetBalancesQueryHandler } from '@domain/portfolio/application/query-handlers/get-balances.handler';
+import { IGetBalancesQueryHandler } from '@domain/portfolio/application/query-handlers/get-balances.handler.provider';
+import { GetBalancesQuery } from '@domain/portfolio/application/queries/get-balances.query';
+import { BalancesView } from '@domain/portfolio/application/queries/balances';
 import { CreatePortfolioDto } from '@domain/portfolio/infrastructure/controllers/dto/create-portfolio.dto';
 import { UpdatePortfolioDto } from '@domain/portfolio/infrastructure/controllers/dto/update-portfolio.dto';
 
@@ -58,6 +62,8 @@ export class PortfolioController {
     private readonly listPortfoliosHandler: ListPortfoliosQueryHandler,
     @Inject(IGetPortfolioTreeQueryHandler)
     private readonly getPortfolioTreeHandler: GetPortfolioTreeQueryHandler,
+    @Inject(IGetBalancesQueryHandler)
+    private readonly getBalancesHandler: GetBalancesQueryHandler,
   ) {}
 
   @Post()
@@ -104,6 +110,23 @@ export class PortfolioController {
     const result = await this.getPortfolioTreeHandler.handle(
       context,
       new GetPortfolioTreeQuery(),
+    );
+    if (result.isExceptional()) {
+      throw toHttpException(result.exception);
+    }
+
+    return result.value;
+  }
+
+  @Get('balances')
+  public async balances(
+    @Headers('x-request-id') requestId?: string,
+  ): Promise<BalancesView> {
+    const context = new Context(requestId ?? randomUUID());
+
+    const result = await this.getBalancesHandler.handle(
+      context,
+      new GetBalancesQuery(),
     );
     if (result.isExceptional()) {
       throw toHttpException(result.exception);

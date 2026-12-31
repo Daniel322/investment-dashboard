@@ -22,6 +22,11 @@ export type IAssetRepository = {
     context: IContext,
     id: AssetRecord['id'],
   ): Promise<Result<AssetRecord | undefined, Error>>;
+  /** Ассеты по списку идентификаторов; пустой список идёт без запроса. */
+  findByIds(
+    context: IContext,
+    ids: readonly AssetRecord['id'][],
+  ): Promise<Result<AssetRecord[], Error>>;
   findBySlug(
     context: IContext,
     slug: AssetRecord['slug'],

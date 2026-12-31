@@ -50,6 +50,7 @@ describe('CreateAssetCommandHandler', () => {
       {
         save,
         findById: jest.fn(),
+        findByIds: jest.fn(),
         findBySlug: jest.fn(),
         findByName: jest.fn(),
         findByType: jest.fn(),

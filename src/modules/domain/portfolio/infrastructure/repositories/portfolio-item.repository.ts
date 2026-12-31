@@ -96,6 +96,36 @@ export class PortfolioItemRepository implements IPortfolioItemRepository {
     return Result.success(result.value[0]);
   }
 
+  public async list(
+    context: IContext,
+  ): Promise<Result<PortfolioItemRecord[], Error>> {
+    context.startSection('portfolio-item.repository.list');
+    try {
+      const result = await this.database.query<PortfolioItemRecord>(
+        context,
+        `
+          SELECT
+            id,
+            portfolio_id,
+            asset_id,
+            quantity,
+            created_at,
+            updated_at
+          FROM portfolio_items
+          ORDER BY portfolio_id ASC, created_at ASC, id ASC
+        `,
+        [],
+      );
+      if (result.isExceptional()) {
+        return Result.fail(result.exception);
+      }
+
+      return Result.success(result.value);
+    } finally {
+      context.endSection('portfolio-item.repository.list');
+    }
+  }
+
   public async findByPortfolio(
     context: IContext,
     portfolioId: PortfolioItemRecord['portfolio_id'],
