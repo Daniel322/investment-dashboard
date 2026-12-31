@@ -10,6 +10,7 @@ import { AssetModule } from '@domain/asset/asset.module';
 import { PortfolioModule } from '@domain/portfolio/portfolio.module';
 import { EventModule } from '@domain/event/event.module';
 import { SchedulerModule } from '@application/scheduler/scheduler.module';
+import { PositionsSyncModule } from '@application/positions-sync/positions-sync.module';
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { SchedulerModule } from '@application/scheduler/scheduler.module';
     AssetModule,
     PortfolioModule,
     EventModule,
+    PositionsSyncModule,
   ],
   providers: [
     {

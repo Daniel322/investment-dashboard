@@ -1,30 +1,24 @@
 import { ConflictError } from '@common/errors/conflict.error';
 import { NotFoundError } from '@common/errors/not-found.error';
 import { IContext } from '@common/context/context.interface';
-import { Price } from '@common/value-objects/price';
 import { Result } from '@common/utils/result';
 import { CreateAssetCommandHandler } from '@domain/asset/application/command-handlers/create-asset.handler';
-import { ICreateAssetCommandHandler } from '@domain/asset/application/command-handlers/create-asset.handler.provider';
 import { AssetRecord } from '@domain/asset/domain/asset.record';
 import { EAssetType } from '@domain/asset/domain/e-asset-type';
 import { IAssetRepository } from '@domain/asset/infrastructure/repositories/asset.repository.interface';
 import { CreatePortfolioItemCommandHandler } from '@domain/portfolio/application/command-handlers/create-portfolio-item.handler';
-import { ICreatePortfolioItemCommandHandler } from '@domain/portfolio/application/command-handlers/create-portfolio-item.handler.provider';
 import { DeletePortfolioItemCommandHandler } from '@domain/portfolio/application/command-handlers/delete-portfolio-item.handler';
-import { IDeletePortfolioItemCommandHandler } from '@domain/portfolio/application/command-handlers/delete-portfolio-item.handler.provider';
 import { UpdatePortfolioItemCommandHandler } from '@domain/portfolio/application/command-handlers/update-portfolio-item.handler';
-import { IUpdatePortfolioItemCommandHandler } from '@domain/portfolio/application/command-handlers/update-portfolio-item.handler.provider';
 import { PortfolioItemRecord } from '@domain/portfolio/domain/portfolio-item.record';
 import { PortfolioRecord } from '@domain/portfolio/domain/portfolio.record';
+import { IPortfolioItemRepository } from '@domain/portfolio/infrastructure/repositories/portfolio-item.repository.interface';
+import { IPortfolioRepository } from '@domain/portfolio/infrastructure/repositories/portfolio.repository.interface';
 import {
-  IPortfolioItemRepository,
-} from '@domain/portfolio/infrastructure/repositories/portfolio-item.repository.interface';
-import {
-  IPortfolioRepository,
-} from '@domain/portfolio/infrastructure/repositories/portfolio.repository.interface';
-import {
+  PositionSource,
   IPositionSources,
 } from '@application/investment-providers/application/position-source.interface';
+import { CreateAssetCommand } from '@domain/asset/application/commands/create-asset.cmd';
+import { CreatePortfolioItemCommand } from '@domain/portfolio/application/commands/create-portfolio-item.cmd';
 import { SyncPortfolioCommand } from '@application/positions-sync/application/commands/sync-portfolio.cmd';
 import { SyncPortfolioCommandHandler } from './sync-portfolio.handler';
 
@@ -49,51 +43,60 @@ describe('SyncPortfolioCommandHandler', () => {
     IPortfolioItemRepository['findByPortfolio']
   >;
   let findBySlug: jest.MockedFunction<IAssetRepository['findBySlug']>;
-  let createAsset: jest.Mock;
-  let createItem: jest.Mock;
-  let updateItem: jest.Mock;
-  let deleteItem: jest.Mock;
-  let positions: jest.Mock;
+  let createAsset: jest.MockedFunction<CreateAssetCommandHandler['handle']>;
+  let createItem: jest.MockedFunction<
+    CreatePortfolioItemCommandHandler['handle']
+  >;
+  let updateItem: jest.MockedFunction<
+    UpdatePortfolioItemCommandHandler['handle']
+  >;
+  let deleteItem: jest.MockedFunction<
+    DeletePortfolioItemCommandHandler['handle']
+  >;
+  let positions: jest.MockedFunction<PositionSource['positions']>;
   let handler: SyncPortfolioCommandHandler;
 
   beforeEach(() => {
-    findById = jest
-      .fn()
-      .mockResolvedValue(Result.success(boundPortfolio()));
+    findById = jest.fn().mockResolvedValue(Result.success(boundPortfolio()));
     findByPortfolio = jest.fn().mockResolvedValue(Result.success([]));
     findBySlug = jest.fn().mockResolvedValue(Result.success([btcAsset]));
-    createAsset = jest.fn().mockImplementation((_context, command) =>
-      Promise.resolve(
-        Result.success({
-          id: 'asset-new',
-          name: command.name,
-          slug: command.slug.value,
-          type: command.type,
-          price: command.price.minor,
-          rate: command.rate,
-          created_at: new Date('2026-01-01T00:00:00.000Z'),
-          updated_at: new Date('2026-01-01T00:00:00.000Z'),
-        } satisfies AssetRecord),
-      ),
-    );
-    createItem = jest.fn().mockImplementation((_context, command) =>
-      Promise.resolve(
-        Result.success(itemRecord({ asset_id: command.assetId })),
-      ),
-    );
-    updateItem = jest.fn().mockImplementation((_context, command) =>
-      Promise.resolve(
-        Result.success(itemRecord({ asset_id: 'asset-btc' })),
-      ),
-    );
-    deleteItem = jest
+    createAsset = jest
       .fn()
-      .mockResolvedValue(Result.success(itemRecord()));
-    positions = jest.fn().mockResolvedValue(
-      Result.success([
-        { name: 'BTC', slug: 'btc', type: 'crypto', quantity: '2' },
-      ]),
-    );
+      .mockImplementation((_context: unknown, command: CreateAssetCommand) =>
+        Promise.resolve(
+          Result.success({
+            id: 'asset-new',
+            name: command.name,
+            slug: command.slug.toString(),
+            type: command.type,
+            price: command.price.minor,
+            rate: command.rate,
+            created_at: new Date('2026-01-01T00:00:00.000Z'),
+            updated_at: new Date('2026-01-01T00:00:00.000Z'),
+          } satisfies AssetRecord),
+        ),
+      );
+    createItem = jest
+      .fn()
+      .mockImplementation(
+        (_context: unknown, command: CreatePortfolioItemCommand) =>
+          Promise.resolve(
+            Result.success(itemRecord({ asset_id: command.assetId })),
+          ),
+      );
+    updateItem = jest
+      .fn()
+      .mockImplementation(() =>
+        Promise.resolve(Result.success(itemRecord({ asset_id: 'asset-btc' }))),
+      );
+    deleteItem = jest.fn().mockResolvedValue(Result.success(itemRecord()));
+    positions = jest
+      .fn()
+      .mockResolvedValue(
+        Result.success([
+          { name: 'BTC', slug: 'btc', type: 'crypto', quantity: '2' },
+        ]),
+      );
 
     handler = new SyncPortfolioCommandHandler(
       fake<IPortfolioRepository>({ findById }),
@@ -106,9 +109,7 @@ describe('SyncPortfolioCommandHandler', () => {
       fake<IPositionSources>({
         names: ['bybit'],
         forSource: (name) =>
-          name === 'bybit'
-            ? { name, positions: positions as never }
-            : undefined,
+          name === 'bybit' ? { name, positions } : undefined,
       }),
     );
   });
@@ -218,9 +219,7 @@ describe('SyncPortfolioCommandHandler', () => {
     findById.mockResolvedValue(
       Result.success(boundPortfolio({ auto_delete: true })),
     );
-    findByPortfolio.mockResolvedValue(
-      Result.success([itemRecord()]),
-    );
+    findByPortfolio.mockResolvedValue(Result.success([itemRecord()]));
     positions.mockResolvedValue(Result.success([]));
 
     const result = await handler.handle(
@@ -236,9 +235,7 @@ describe('SyncPortfolioCommandHandler', () => {
   });
 
   it('keeps a disappeared item and reports it when auto_delete is off', async () => {
-    findByPortfolio.mockResolvedValue(
-      Result.success([itemRecord()]),
-    );
+    findByPortfolio.mockResolvedValue(Result.success([itemRecord()]));
     positions.mockResolvedValue(Result.success([]));
 
     const result = await handler.handle(

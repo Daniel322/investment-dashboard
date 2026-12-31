@@ -5,7 +5,10 @@ import { NotFoundError } from '@common/errors/not-found.error';
 import { Price } from '@common/value-objects/price';
 import { Quantity } from '@common/value-objects/quantity';
 import { Result } from '@common/utils/result';
-import { AccountPositionRecord, IPositionSources } from '@application/investment-providers/application/position-source.interface';
+import {
+  AccountPositionRecord,
+  IPositionSources,
+} from '@application/investment-providers/application/position-source.interface';
 import { CreateAssetCommandHandler } from '@domain/asset/application/command-handlers/create-asset.handler';
 import { ICreateAssetCommandHandler } from '@domain/asset/application/command-handlers/create-asset.handler.provider';
 import { CreateAssetCommand } from '@domain/asset/application/commands/create-asset.cmd';
@@ -98,7 +101,10 @@ export class SyncPortfolioCommandHandler {
     context.startSection('sync-portfolio.handler');
 
     try {
-      const found = await this.portfolios.findById(context, command.portfolioId);
+      const found = await this.portfolios.findById(
+        context,
+        command.portfolioId,
+      );
       if (found.isExceptional()) {
         return Result.fail(found.exception);
       }
@@ -121,7 +127,10 @@ export class SyncPortfolioCommandHandler {
     portfolio: PortfolioRecord,
   ): Promise<Result<SyncReport, Error>> {
     // undefined в записи означает то же, что и null: привязки нет.
-    if (portfolio.position_source === null || portfolio.position_source === undefined) {
+    if (
+      portfolio.position_source === null ||
+      portfolio.position_source === undefined
+    ) {
       return Result.fail(
         new ConflictError(
           `Portfolio ${portfolio.id} is not bound to a position source`,
@@ -167,7 +176,14 @@ export class SyncPortfolioCommandHandler {
     const matchedAssets = new Set<string>();
 
     for (const record of records.value) {
-      await this.applyRecord(context, portfolio, record, itemsByAsset, matchedAssets, report);
+      await this.applyRecord(
+        context,
+        portfolio,
+        record,
+        itemsByAsset,
+        matchedAssets,
+        report,
+      );
     }
 
     for (const item of existing.value) {
@@ -238,12 +254,18 @@ export class SyncPortfolioCommandHandler {
         new CreatePortfolioItemCommand(portfolio.id, asset.id, quantity.value),
       );
       if (created.isExceptional()) {
-        report.failed.push({ slug: record.slug, reason: created.exception.message });
+        report.failed.push({
+          slug: record.slug,
+          reason: created.exception.message,
+        });
         return;
       }
 
       itemsByAsset.set(asset.id, created.value);
-      report.created.push({ assetId: asset.id, quantity: quantity.value.toString() });
+      report.created.push({
+        assetId: asset.id,
+        quantity: quantity.value.toString(),
+      });
       return;
     }
 
@@ -266,11 +288,17 @@ export class SyncPortfolioCommandHandler {
       new UpdatePortfolioItemCommand(portfolio.id, item.id, quantity.value),
     );
     if (updated.isExceptional()) {
-      report.failed.push({ slug: record.slug, reason: updated.exception.message });
+      report.failed.push({
+        slug: record.slug,
+        reason: updated.exception.message,
+      });
       return;
     }
 
-    report.updated.push({ assetId: asset.id, quantity: quantity.value.toString() });
+    report.updated.push({
+      assetId: asset.id,
+      quantity: quantity.value.toString(),
+    });
   }
 
   /** Ассет записи: существующий по слагу и типу или созданный при auto_add. */
@@ -284,7 +312,10 @@ export class SyncPortfolioCommandHandler {
   ): Promise<AssetRecord | undefined> {
     const found = await this.assets.findBySlug(context, slug.toString());
     if (found.isExceptional()) {
-      report.failed.push({ slug: slug.toString(), reason: found.exception.message });
+      report.failed.push({
+        slug: slug.toString(),
+        reason: found.exception.message,
+      });
       return undefined;
     }
 
@@ -303,7 +334,10 @@ export class SyncPortfolioCommandHandler {
       new CreateAssetCommand(record.name, slug, type, Price.fromMinor(0), 0),
     );
     if (created.isExceptional()) {
-      report.failed.push({ slug: slug.toString(), reason: created.exception.message });
+      report.failed.push({
+        slug: slug.toString(),
+        reason: created.exception.message,
+      });
       return undefined;
     }
 

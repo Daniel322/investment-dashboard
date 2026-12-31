@@ -168,9 +168,7 @@ describe('TInvestmentsController over HTTP', () => {
   describe('GET /api/v1/mod/t-investments/accounts', () => {
     it('responds with the accounts', async () => {
       getAccounts.mockResolvedValue(
-        Result.success([
-          { id: 'acc-1', name: 'Основной', type: 'TINKOFF' },
-        ]),
+        Result.success([{ id: 'acc-1', name: 'Основной', type: 'TINKOFF' }]),
       );
 
       await request(app.getHttpServer())
@@ -208,7 +206,10 @@ describe('TInvestmentsController over HTTP', () => {
         });
 
       expect(getPortfolio).toHaveBeenCalledWith(expect.anything(), 'acc-1');
-      expect(getMoneyPositions).toHaveBeenCalledWith(expect.anything(), 'acc-1');
+      expect(getMoneyPositions).toHaveBeenCalledWith(
+        expect.anything(),
+        'acc-1',
+      );
     });
 
     it('responds with 500 when the portfolio cannot be loaded', async () => {

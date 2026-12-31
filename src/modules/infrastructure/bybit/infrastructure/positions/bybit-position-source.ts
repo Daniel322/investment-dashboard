@@ -1,7 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { IContext } from '@common/context/context.interface';
 import { Result } from '@common/utils/result';
-import { AccountPositionRecord, PositionSource } from '@application/investment-providers/application/position-source.interface';
+import {
+  AccountPositionRecord,
+  PositionSource,
+} from '@application/investment-providers/application/position-source.interface';
 import { IBybitService } from '@infrastructure/bybit/application/bybit.service.interface';
 
 /** Источник позиций Bybit: каждая монета — запись счёта типа crypto. */

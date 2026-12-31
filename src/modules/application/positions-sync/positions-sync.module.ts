@@ -7,6 +7,7 @@ import {
   ISyncPortfolioCommandHandler,
   syncPortfolioCommandHandlerProvider,
 } from '@application/positions-sync/application/command-handlers/sync-portfolio.handler.provider';
+import { PortfolioSyncController } from '@application/positions-sync/infrastructure/controllers/portfolio-sync.controller';
 
 /**
  * Сверка привязанных балансов с их источниками позиций: обработчик тянет записи
@@ -15,6 +16,7 @@ import {
  */
 @Module({
   imports: [PortfolioModule, AssetModule, InvestmentProvidersModule],
+  controllers: [PortfolioSyncController],
   providers: [SyncPortfolioCommandHandler, syncPortfolioCommandHandlerProvider],
   exports: [ISyncPortfolioCommandHandler],
 })

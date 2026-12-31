@@ -92,7 +92,9 @@ describe('BybitController', () => {
     });
 
     it('responds with 500 when the positions cannot be loaded', async () => {
-      getPositions.mockResolvedValue(Result.fail(new Error('Permission denied')));
+      getPositions.mockResolvedValue(
+        Result.fail(new Error('Permission denied')),
+      );
 
       await expect(controller.getPositions()).rejects.toThrow(
         new InternalServerErrorException('Permission denied'),
