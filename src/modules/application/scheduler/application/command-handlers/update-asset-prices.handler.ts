@@ -141,7 +141,9 @@ export class UpdateAssetPricesCommandHandler implements CommandHandler<
       return Result.fail(price.exception);
     }
 
-    return Result.success(new AssetPriceUpdatedEvent(asset.id, price.value));
+    return Result.success(
+      new AssetPriceUpdatedEvent(asset.id, price.value, 'adapter'),
+    );
   }
 
   private publish(

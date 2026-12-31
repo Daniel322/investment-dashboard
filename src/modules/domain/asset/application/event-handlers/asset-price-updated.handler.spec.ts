@@ -64,7 +64,11 @@ describe('AssetPriceUpdatedEventHandler', () => {
   });
 
   it('updates the asset price from the event in one transaction', async () => {
-    const event = new AssetPriceUpdatedEvent('asset-1', Price.fromMinor(12000));
+    const event = new AssetPriceUpdatedEvent(
+      'asset-1',
+      Price.fromMinor(12000),
+      'adapter',
+    );
     const stored = createRecord({ price: 12000, updated_at: now });
     save.mockResolvedValue(Result.success(stored));
 
@@ -91,7 +95,7 @@ describe('AssetPriceUpdatedEventHandler', () => {
 
     const result = await handler.handle(
       context,
-      new AssetPriceUpdatedEvent('asset-1', Price.fromMinor(12000)),
+      new AssetPriceUpdatedEvent('asset-1', Price.fromMinor(12000), 'adapter'),
     );
 
     expect(findById).not.toHaveBeenCalled();
@@ -103,7 +107,11 @@ describe('AssetPriceUpdatedEventHandler', () => {
   });
 
   it('rolls back when the event price is negative', async () => {
-    const event = new AssetPriceUpdatedEvent('asset-1', Price.fromMinor(-120));
+    const event = new AssetPriceUpdatedEvent(
+      'asset-1',
+      Price.fromMinor(-120),
+      'adapter',
+    );
 
     const result = await handler.handle(context, event);
 
@@ -123,7 +131,7 @@ describe('AssetPriceUpdatedEventHandler', () => {
 
     const result = await handler.handle(
       context,
-      new AssetPriceUpdatedEvent('asset-1', Price.fromMinor(12000)),
+      new AssetPriceUpdatedEvent('asset-1', Price.fromMinor(12000), 'adapter'),
     );
 
     expect(save).not.toHaveBeenCalled();
@@ -138,7 +146,7 @@ describe('AssetPriceUpdatedEventHandler', () => {
 
     const result = await handler.handle(
       context,
-      new AssetPriceUpdatedEvent('asset-1', Price.fromMinor(12000)),
+      new AssetPriceUpdatedEvent('asset-1', Price.fromMinor(12000), 'adapter'),
     );
 
     expect(save).not.toHaveBeenCalled();
@@ -153,7 +161,7 @@ describe('AssetPriceUpdatedEventHandler', () => {
 
     const result = await handler.handle(
       context,
-      new AssetPriceUpdatedEvent('asset-1', Price.fromMinor(12000)),
+      new AssetPriceUpdatedEvent('asset-1', Price.fromMinor(12000), 'adapter'),
     );
 
     expect(rollbackTransaction).toHaveBeenCalledWith(context);
@@ -171,7 +179,7 @@ describe('AssetPriceUpdatedEventHandler', () => {
 
     const result = await handler.handle(
       context,
-      new AssetPriceUpdatedEvent('asset-1', Price.fromMinor(12000)),
+      new AssetPriceUpdatedEvent('asset-1', Price.fromMinor(12000), 'adapter'),
     );
 
     expect(result.isExceptional()).toBe(true);
@@ -184,7 +192,7 @@ describe('AssetPriceUpdatedEventHandler', () => {
 
     const result = await handler.handle(
       context,
-      new AssetPriceUpdatedEvent('asset-1', Price.fromMinor(12000)),
+      new AssetPriceUpdatedEvent('asset-1', Price.fromMinor(12000), 'adapter'),
     );
 
     expect(result.isExceptional()).toBe(true);

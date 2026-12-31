@@ -9,13 +9,21 @@ import {
   HttpStatus,
   Inject,
   InternalServerErrorException,
+  Param,
+  ParseUUIDPipe,
+  Patch,
   Post,
   Query,
 } from '@nestjs/common';
 import { Context } from '@common/context/context';
+import { toHttpException } from '@common/errors/to-http-exception';
 import { Price } from '@common/value-objects/price';
 import { Slug } from '@common/value-objects/slug';
 import type { AssetRecord } from '@domain/asset/domain/asset.record';
+import { SetAssetPriceCommand } from '@domain/asset/application/commands/set-asset-price.cmd';
+import { SetAssetPriceCommandHandler } from '@domain/asset/application/command-handlers/set-asset-price.handler';
+import { ISetAssetPriceCommandHandler } from '@domain/asset/application/command-handlers/set-asset-price.handler.provider';
+import { UpdateAssetPriceDto } from '@domain/asset/infrastructure/controllers/dto/update-asset-price.dto';
 import { ECurrency } from '@domain/asset/domain/e-currency';
 import { CreateAssetCommand } from '@domain/asset/application/commands/create-asset.cmd';
 import { CreateAssetCommandHandler } from '@domain/asset/application/command-handlers/create-asset.handler';
@@ -42,6 +50,8 @@ export class AssetController {
   constructor(
     @Inject(ICreateAssetCommandHandler)
     private readonly createAssetHandler: CreateAssetCommandHandler,
+    @Inject(ISetAssetPriceCommandHandler)
+    private readonly setAssetPriceHandler: SetAssetPriceCommandHandler,
     @Inject(IListAssetsQueryHandler)
     private readonly listAssetsHandler: ListAssetsQueryHandler,
     @Inject(ISearchAssetsQueryHandler)
@@ -66,6 +76,24 @@ export class AssetController {
     const result = await this.createAssetHandler.handle(context, command);
     if (result.isExceptional()) {
       throw new InternalServerErrorException(result.exception.message);
+    }
+
+    return toAssetResponse(result.value);
+  }
+
+  /** Единственный маршрут ассетов, переводящий «не найдено» в 404. */
+  @Patch(':id/price')
+  public async setPrice(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: UpdateAssetPriceDto,
+    @Headers('x-request-id') requestId?: string,
+  ): Promise<AssetResponse> {
+    const context = new Context(requestId ?? randomUUID());
+    const command = new SetAssetPriceCommand(id, this.parsePrice(body.price));
+
+    const result = await this.setAssetPriceHandler.handle(context, command);
+    if (result.isExceptional()) {
+      throw toHttpException(result.exception);
     }
 
     return toAssetResponse(result.value);
@@ -134,6 +162,14 @@ export class AssetController {
 
     if (price.value.isNegative()) {
       throw new BadRequestException('Asset price cannot be negative');
+    }
+
+    // Цена должна помещаться в единицы 1e-8 USD: иначе Price.minor бросит
+    // TypeError уже в обработчике, и запрос получит 500 вместо 400.
+    try {
+      void price.value.minor;
+    } catch (error) {
+      throw new BadRequestException((error as TypeError).message);
     }
 
     return price.value;
