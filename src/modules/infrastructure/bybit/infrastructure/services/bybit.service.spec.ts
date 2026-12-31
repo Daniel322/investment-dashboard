@@ -401,11 +401,13 @@ describe('BybitService', () => {
       expect(result.value.funding.equity.toString()).toBe('1000.5');
       expect(result.value.funding.coins).toHaveLength(1);
       expect(result.value.funding.coins[0]?.coin).toBe('USDT');
-      expect(result.value.funding.coins[0]?.equity.toString()).toBe('1000.5');
+      expect(result.value.funding.coins[0]?.quantity).toBe('1000.5');
       expect(result.value.trading.equity.minor).toBe(200000000000);
-      expect(result.value.trading.coins[0]?.equity.minor).toBe(2000000);
+      expect(result.value.trading.coins[0]?.quantity).toBe('0.02');
       expect(result.value.earn.equity.minor).toBe(30000000000);
+      expect(result.value.earn.coins[0]?.quantity).toBe('300');
       expect(result.value.copyTrading.equity.minor).toBe(15000000000);
+      expect(result.value.copyTrading.coins[0]?.quantity).toBe('150');
     });
 
     it('returns empty accounts that bybit did not report', async () => {

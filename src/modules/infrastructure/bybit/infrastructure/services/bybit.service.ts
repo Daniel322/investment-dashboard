@@ -231,18 +231,21 @@ export class BybitService implements OnModuleInit, IBybitService {
       ...(account.coinDetail ?? []),
       ...(account.categories ?? []).flatMap((category) => category.coinDetail),
     ];
-    const coins = new Map<string, Price>();
+    const coins = new Map<string, Decimal>();
     for (const detail of details) {
-      const equity = this.toPrice(detail.equity);
+      const quantity = this.toDecimal(detail.equity);
       coins.set(
         detail.coin,
-        (coins.get(detail.coin) ?? Price.fromMinor(0)).plus(equity),
+        (coins.get(detail.coin) ?? new Decimal(0)).plus(quantity),
       );
     }
 
     return {
       equity: this.toPrice(account.totalEquity),
-      coins: [...coins].map(([coin, equity]) => ({ coin, equity })),
+      coins: [...coins].map(([coin, quantity]) => ({
+        coin,
+        quantity: quantity.toFixed(),
+      })),
     };
   }
 

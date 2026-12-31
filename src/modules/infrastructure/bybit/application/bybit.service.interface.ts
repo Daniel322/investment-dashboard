@@ -4,7 +4,8 @@ import { Result } from '@common/utils/result';
 
 export type BybitCoinBalance = {
   coin: string;
-  equity: Price;
+  /** Количество монеты десятичной строкой, как его отдаёт обзор активов. */
+  quantity: string;
 };
 
 export type BybitAccountBalance = {

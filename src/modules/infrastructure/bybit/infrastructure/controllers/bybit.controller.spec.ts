@@ -111,7 +111,7 @@ function createBalance(): BybitBalance {
     total: Price.fromMinor(100000000),
     funding: {
       equity: Price.fromMinor(100000000),
-      coins: [{ coin: 'USDT', equity: Price.fromMinor(100000000) }],
+      coins: [{ coin: 'USDT', quantity: '1' }],
     },
     trading: empty,
     earn: empty,
