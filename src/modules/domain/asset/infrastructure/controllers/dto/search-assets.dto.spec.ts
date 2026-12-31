@@ -28,10 +28,17 @@ describe('SearchAssetsDto', () => {
       limit: 50,
       offset: 0,
       sort: 'name',
+      currency: 'usd',
     });
     expect(parseSort(dto.sort)).toEqual(
       new AssetSort(EAssetSortField.Name, false),
     );
+  });
+
+  it('keeps the requested currency', async () => {
+    const dto = await parse({ text: 'bit', currency: 'eur' });
+
+    expect(dto.currency).toBe('eur');
   });
 
   it('trims the text', async () => {
@@ -47,6 +54,7 @@ describe('SearchAssetsDto', () => {
     ['a text longer than 100 characters', { text: 'a'.repeat(101) }],
     ['a limit above 100', { text: 'bit', limit: '101' }],
     ['a sort field outside the list', { text: 'bit', sort: 'id' }],
+    ['an unknown currency', { text: 'bit', currency: 'gbp' }],
   ])('rejects %s with 400', async (_case, params) => {
     await expect(parse(params)).rejects.toThrow(BadRequestException);
   });

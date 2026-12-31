@@ -10,6 +10,9 @@ import {
 } from '@domain/asset/application/queries/asset-sort';
 import { AssetRecord } from '@domain/asset/domain/asset.record';
 import { EAssetType } from '@domain/asset/domain/e-asset-type';
+import { ECurrency } from '@domain/asset/domain/e-currency';
+import Decimal from 'decimal.js';
+import { toView } from '@domain/asset/application/currency/convert-price';
 import { CreateAssetCommand } from '@domain/asset/application/commands/create-asset.cmd';
 import { CreateAssetCommandHandler } from '@domain/asset/application/command-handlers/create-asset.handler';
 import { ListAssetsQuery } from '@domain/asset/application/queries/list-assets.query';
@@ -50,6 +53,7 @@ describe('AssetController', () => {
     expect(response.id).toBe('asset-1');
     expect(response.rate).toBe(1);
     expect(response.price.minor).toBe(10000000000);
+    expect(response.currency).toBe('usd');
     expect(JSON.stringify(response)).toContain('"price":"100"');
   });
 
@@ -94,8 +98,16 @@ describe('AssetController list and search', () => {
   let controller: AssetController;
 
   beforeEach(() => {
-    list = jest.fn().mockResolvedValue(Result.success([createRecord()]));
-    search = jest.fn().mockResolvedValue(Result.success([createRecord()]));
+    list = jest
+      .fn()
+      .mockResolvedValue(
+        Result.success([toView(createRecord(), ECurrency.Usd, new Decimal(1))]),
+      );
+    search = jest
+      .fn()
+      .mockResolvedValue(
+        Result.success([toView(createRecord(), ECurrency.Usd, new Decimal(1))]),
+      );
     controller = new AssetController(
       handlerStub<CreateAssetCommandHandler>(jest.fn()),
       handlerStub<ListAssetsQueryHandler>(list),
@@ -116,11 +128,13 @@ describe('AssetController list and search', () => {
           50,
           0,
           new AssetSort(EAssetSortField.Name, false),
+          ECurrency.Usd,
         ),
       );
       expect(response).toHaveLength(1);
       expect(response[0]?.id).toBe('asset-1');
       expect(response[0]?.price.minor).toBe(10000000000);
+      expect(response[0]?.currency).toBe('usd');
       expect(JSON.stringify(response)).toContain('"price":"100"');
     });
 
@@ -140,6 +154,7 @@ describe('AssetController list and search', () => {
           10,
           20,
           new AssetSort(EAssetSortField.Price, true),
+          ECurrency.Usd,
         ),
       );
     });
@@ -166,10 +181,12 @@ describe('AssetController list and search', () => {
           50,
           0,
           new AssetSort(EAssetSortField.Name, false),
+          ECurrency.Usd,
         ),
       );
       expect(response).toHaveLength(1);
       expect(response[0]?.price.minor).toBe(10000000000);
+      expect(response[0]?.currency).toBe('usd');
     });
 
     it('passes the page and the sort to the query', async () => {
@@ -183,6 +200,7 @@ describe('AssetController list and search', () => {
           5,
           10,
           new AssetSort(EAssetSortField.UpdatedAt, true),
+          ECurrency.Usd,
         ),
       );
     });

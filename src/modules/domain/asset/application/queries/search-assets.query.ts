@@ -1,4 +1,5 @@
 import { AssetSort } from './asset-sort';
+import { ECurrency } from '@domain/asset/domain/e-currency';
 
 /** Страница ассетов, в type, slug или name которых встречается текст. */
 export class SearchAssetsQuery {
@@ -7,5 +8,6 @@ export class SearchAssetsQuery {
     public readonly limit: number,
     public readonly offset: number,
     public readonly sort: AssetSort,
+    public readonly currency: ECurrency,
   ) {}
 }
