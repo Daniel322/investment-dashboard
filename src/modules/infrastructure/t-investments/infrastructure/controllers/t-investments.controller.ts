@@ -14,6 +14,9 @@ import { AssetRecord } from '@domain/asset/domain/asset.record';
 import { EAssetType } from '@domain/asset/domain/e-asset-type';
 import {
   ITInvestmentsService,
+  TInvestAccount,
+  TInvestInstrumentPosition,
+  TInvestMoneyPosition,
   TInvestmentsInstrumentShort,
 } from '@infrastructure/t-investments/application/t-investments.service.interface';
 import {
@@ -71,6 +74,43 @@ export class TInvestmentsController {
         : ticker.toUpperCase();
 
     return { ticker: priced, type: query.type, price: result.value };
+  }
+
+  @Get('accounts')
+  public async getAccounts(
+    @Headers('x-request-id') requestId?: string,
+  ): Promise<{ accounts: TInvestAccount[] }> {
+    const context = new Context(requestId ?? randomUUID());
+
+    const result = await this.service.getAccounts(context);
+    if (result.isExceptional()) {
+      throw new InternalServerErrorException(result.exception.message);
+    }
+
+    return { accounts: result.value };
+  }
+
+  @Get('positions/:accountId')
+  public async getPositions(
+    @Param('accountId') accountId: string,
+    @Headers('x-request-id') requestId?: string,
+  ): Promise<{
+    instruments: TInvestInstrumentPosition[];
+    money: TInvestMoneyPosition[];
+  }> {
+    const context = new Context(requestId ?? randomUUID());
+
+    const portfolio = await this.service.getPortfolio(context, accountId);
+    if (portfolio.isExceptional()) {
+      throw new InternalServerErrorException(portfolio.exception.message);
+    }
+
+    const money = await this.service.getMoneyPositions(context, accountId);
+    if (money.isExceptional()) {
+      throw new InternalServerErrorException(money.exception.message);
+    }
+
+    return { instruments: portfolio.value, money: money.value };
   }
 }
 

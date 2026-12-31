@@ -242,6 +242,95 @@ describe('BybitService', () => {
     });
   });
 
+  describe('getPositions', () => {
+    const context = createContext();
+
+    it('sums coin quantities across the four accounts', async () => {
+      getAssetOverview.mockResolvedValue(
+        createOverviewResponse([
+          {
+            accountType: 'FundingAccount',
+            totalEquity: '1000.5',
+            coinDetail: [{ coin: 'BTC', equity: '0.5' }],
+          },
+          {
+            accountType: 'UnifiedTradingAccount',
+            totalEquity: '2000',
+            coinDetail: [{ coin: 'BTC', equity: '1.5' }],
+          },
+          {
+            accountType: 'Earn',
+            totalEquity: '300',
+            coinDetail: [{ coin: 'ETH', equity: '2' }],
+          },
+          {
+            accountType: 'CopyTrading',
+            totalEquity: '150',
+            coinDetail: [{ coin: 'BTC', equity: '0.25' }],
+          },
+        ]),
+      );
+      const service = new BybitService(createConfig());
+
+      const result = await service.getPositions(context);
+
+      expect(getAssetOverview).toHaveBeenCalledWith({
+        valuationCurrency: 'USD',
+      });
+      expect(result.isSuccess()).toBe(true);
+      expect(result.value).toEqual([
+        { coin: 'BTC', quantity: '2.25' },
+        { coin: 'ETH', quantity: '2' },
+      ]);
+    });
+
+    it('returns positions sorted by coin name', async () => {
+      getAssetOverview.mockResolvedValue(
+        createOverviewResponse([
+          {
+            accountType: 'FundingAccount',
+            totalEquity: '1000.5',
+            coinDetail: [
+              { coin: 'ETH', equity: '2' },
+              { coin: 'BTC', equity: '0.5' },
+            ],
+          },
+        ]),
+      );
+      const service = new BybitService(createConfig());
+
+      const result = await service.getPositions(context);
+
+      expect(result.value?.map((p) => p.coin)).toEqual(['BTC', 'ETH']);
+    });
+
+    it('returns an empty list when the accounts have no coins', async () => {
+      getAssetOverview.mockResolvedValue(
+        createOverviewResponse([
+          { accountType: 'FundingAccount', totalEquity: '0' },
+        ]),
+      );
+      const service = new BybitService(createConfig());
+
+      const result = await service.getPositions(context);
+
+      expect(result.isSuccess()).toBe(true);
+      expect(result.value).toEqual([]);
+    });
+
+    it('returns the bybit error', async () => {
+      getAssetOverview.mockResolvedValue({
+        retCode: 10001,
+        retMsg: 'invalid',
+      });
+      const service = new BybitService(createConfig());
+
+      const result = await service.getPositions(context);
+
+      expect(result.isExceptional()).toBe(true);
+    });
+  });
+
   describe('getBalance', () => {
     const context = createContext();
 
@@ -312,11 +401,13 @@ describe('BybitService', () => {
       expect(result.value.funding.equity.toString()).toBe('1000.5');
       expect(result.value.funding.coins).toHaveLength(1);
       expect(result.value.funding.coins[0]?.coin).toBe('USDT');
-      expect(result.value.funding.coins[0]?.equity.toString()).toBe('1000.5');
+      expect(result.value.funding.coins[0]?.quantity).toBe('1000.5');
       expect(result.value.trading.equity.minor).toBe(200000000000);
-      expect(result.value.trading.coins[0]?.equity.minor).toBe(2000000);
+      expect(result.value.trading.coins[0]?.quantity).toBe('0.02');
       expect(result.value.earn.equity.minor).toBe(30000000000);
+      expect(result.value.earn.coins[0]?.quantity).toBe('300');
       expect(result.value.copyTrading.equity.minor).toBe(15000000000);
+      expect(result.value.copyTrading.coins[0]?.quantity).toBe('150');
     });
 
     it('returns empty accounts that bybit did not report', async () => {

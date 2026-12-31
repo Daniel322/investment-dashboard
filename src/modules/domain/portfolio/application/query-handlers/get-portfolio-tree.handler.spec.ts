@@ -66,6 +66,7 @@ function repositoryFake(methods: Partial<IPortfolioRepository>): object {
     deleteById: jest.fn(),
     findDescendantIds: jest.fn(),
     lockTree: jest.fn(),
+    listBound: jest.fn(),
     ...methods,
   };
 }

@@ -309,6 +309,7 @@ function portfolioFake(
     deleteById: jest.fn(),
     findDescendantIds: jest.fn(),
     lockTree: jest.fn(),
+    listBound: jest.fn(),
     ...methods,
   };
 }

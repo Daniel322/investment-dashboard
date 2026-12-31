@@ -9,10 +9,13 @@ import { UpdatePortfolioCommandHandler } from '@domain/portfolio/application/com
 import { updatePortfolioCommandHandlerProvider } from '@domain/portfolio/application/command-handlers/update-portfolio.handler.provider';
 import { CreatePortfolioItemCommandHandler } from '@domain/portfolio/application/command-handlers/create-portfolio-item.handler';
 import { createPortfolioItemCommandHandlerProvider } from '@domain/portfolio/application/command-handlers/create-portfolio-item.handler.provider';
+import { ICreatePortfolioItemCommandHandler } from '@domain/portfolio/application/command-handlers/create-portfolio-item.handler.provider';
 import { DeletePortfolioItemCommandHandler } from '@domain/portfolio/application/command-handlers/delete-portfolio-item.handler';
 import { deletePortfolioItemCommandHandlerProvider } from '@domain/portfolio/application/command-handlers/delete-portfolio-item.handler.provider';
+import { IDeletePortfolioItemCommandHandler } from '@domain/portfolio/application/command-handlers/delete-portfolio-item.handler.provider';
 import { UpdatePortfolioItemCommandHandler } from '@domain/portfolio/application/command-handlers/update-portfolio-item.handler';
 import { updatePortfolioItemCommandHandlerProvider } from '@domain/portfolio/application/command-handlers/update-portfolio-item.handler.provider';
+import { IUpdatePortfolioItemCommandHandler } from '@domain/portfolio/application/command-handlers/update-portfolio-item.handler.provider';
 import { GetPortfolioQueryHandler } from '@domain/portfolio/application/query-handlers/get-portfolio.handler';
 import { getPortfolioQueryHandlerProvider } from '@domain/portfolio/application/query-handlers/get-portfolio.handler.provider';
 import { GetPortfolioTreeQueryHandler } from '@domain/portfolio/application/query-handlers/get-portfolio-tree.handler';
@@ -67,6 +70,12 @@ import { portfolioItemRepositoryProvider } from '@domain/portfolio/infrastructur
     GetBalancesQueryHandler,
     getBalancesQueryHandlerProvider,
   ],
-  exports: [IPortfolioRepository, IPortfolioItemRepository],
+  exports: [
+    IPortfolioRepository,
+    IPortfolioItemRepository,
+    ICreatePortfolioItemCommandHandler,
+    IUpdatePortfolioItemCommandHandler,
+    IDeletePortfolioItemCommandHandler,
+  ],
 })
 export class PortfolioModule {}

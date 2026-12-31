@@ -28,6 +28,15 @@ describe('TInvestmentsService', () => {
     TInvestRestApi['marketDataServiceGetClosePrices']
   >;
   let getBond: jest.MockedFunction<TInvestRestApi['instrumentsServiceBondBy']>;
+  let getAccounts: jest.MockedFunction<
+    TInvestRestApi['usersServiceGetAccounts']
+  >;
+  let getPortfolioRequest: jest.MockedFunction<
+    TInvestRestApi['operationsServiceGetPortfolio']
+  >;
+  let getMoneyPositionsRequest: jest.MockedFunction<
+    TInvestRestApi['operationsServiceGetPositions']
+  >;
   let getInfo: jest.MockedFunction<TInvestRestApi['usersServiceGetInfo']>;
   let rest: TInvestRestApi;
   let service: TInvestmentsService;
@@ -39,6 +48,9 @@ describe('TInvestmentsService', () => {
     getLastPrices = jest.fn();
     getClosePrices = jest.fn();
     getBond = jest.fn();
+    getAccounts = jest.fn();
+    getPortfolioRequest = jest.fn();
+    getMoneyPositionsRequest = jest.fn();
     getInfo = jest.fn();
     rest = {
       instrumentsServiceFindInstrument: findInstruments,
@@ -47,6 +59,9 @@ describe('TInvestmentsService', () => {
       marketDataServiceGetLastPrices: getLastPrices,
       marketDataServiceGetClosePrices: getClosePrices,
       usersServiceGetInfo: getInfo,
+      usersServiceGetAccounts: getAccounts,
+      operationsServiceGetPortfolio: getPortfolioRequest,
+      operationsServiceGetPositions: getMoneyPositionsRequest,
     };
     service = new TInvestmentsService(rest, createConfig());
   });
@@ -309,6 +324,126 @@ describe('TInvestmentsService', () => {
       const result = await service.getLastPrices(context, ['BBG004730N88']);
 
       expect(result.value).toEqual([]);
+    });
+  });
+
+  describe('getAccounts', () => {
+    it('reads the accounts with id, name and type', async () => {
+      getAccounts.mockResolvedValue({
+        accounts: [
+          {
+            id: 'acc-1',
+            name: 'Основной',
+            type: 'TINKOFF',
+            openedDate: '2024',
+          },
+          { id: 'acc-2' },
+        ],
+      });
+
+      const result = await service.getAccounts(context);
+
+      expect(getAccounts).toHaveBeenCalledWith({});
+      expect(result.isSuccess()).toBe(true);
+      expect(result.value).toEqual([
+        { id: 'acc-1', name: 'Основной', type: 'TINKOFF' },
+        { id: 'acc-2', name: '', type: '' },
+      ]);
+    });
+
+    it('fails on a response of an unexpected shape', async () => {
+      getAccounts.mockResolvedValue(null);
+
+      const result = await service.getAccounts(context);
+
+      expect(result.isExceptional()).toBe(true);
+      expect(result.exception.message).toBe(
+        'Unexpected response of T-Invest API to the accounts',
+      );
+    });
+
+    it('returns the t-invest error', async () => {
+      getAccounts.mockRejectedValue(new Error('denied'));
+
+      const result = await service.getAccounts(context);
+
+      expect(result.isExceptional()).toBe(true);
+    });
+  });
+
+  describe('getPortfolio', () => {
+    it('reads instrument positions by the account id', async () => {
+      getPortfolioRequest.mockResolvedValue({
+        positions: [
+          {
+            figi: 'BBG004730N88',
+            instrumentKind: 'INSTRUMENT_TYPE_SHARE',
+            quantity: { units: '10', nano: 500000000 },
+          },
+          { figi: 'BBG00R4XKV58', quantity: { units: '3' } },
+          {},
+        ],
+      });
+
+      const result = await service.getPortfolio(context, 'acc-1');
+
+      expect(getPortfolioRequest).toHaveBeenCalledWith({ accountId: 'acc-1' });
+      expect(result.isSuccess()).toBe(true);
+      expect(result.value).toEqual([
+        { figi: 'BBG004730N88', quantity: '10.5' },
+        { figi: 'BBG00R4XKV58', quantity: '3' },
+      ]);
+    });
+
+    it('fails on a response of an unexpected shape', async () => {
+      getPortfolioRequest.mockResolvedValue(null);
+
+      const result = await service.getPortfolio(context, 'acc-1');
+
+      expect(result.isExceptional()).toBe(true);
+      expect(result.exception.message).toBe(
+        'Unexpected response of T-Invest API to the portfolio',
+      );
+    });
+  });
+
+  describe('getMoneyPositions', () => {
+    it('sums available and blocked money per currency', async () => {
+      getMoneyPositionsRequest.mockResolvedValue({
+        money: [
+          {
+            currency: 'rub',
+            availableValue: { units: '1000', nano: 0 },
+            blockedValue: { units: '50', nano: 500000000 },
+          },
+          {
+            currency: 'usd',
+            availableValue: { units: '10' },
+          },
+        ],
+      });
+
+      const result = await service.getMoneyPositions(context, 'acc-1');
+
+      expect(getMoneyPositionsRequest).toHaveBeenCalledWith({
+        accountId: 'acc-1',
+      });
+      expect(result.isSuccess()).toBe(true);
+      expect(result.value).toEqual([
+        { currency: 'rub', quantity: '1050.5' },
+        { currency: 'usd', quantity: '10' },
+      ]);
+    });
+
+    it('fails on a response of an unexpected shape', async () => {
+      getMoneyPositionsRequest.mockResolvedValue(null);
+
+      const result = await service.getMoneyPositions(context, 'acc-1');
+
+      expect(result.isExceptional()).toBe(true);
+      expect(result.exception.message).toBe(
+        'Unexpected response of T-Invest API to the money positions',
+      );
     });
   });
 

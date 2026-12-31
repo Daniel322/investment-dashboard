@@ -6,7 +6,10 @@ import { AppError } from '@common/errors/app.error';
 import { Result } from '@common/utils/result';
 import {
   ITInvestmentsService,
+  TInvestAccount,
   TInvestInstrumentType,
+  TInvestInstrumentPosition,
+  TInvestMoneyPosition,
   TInvestmentsBond,
   TInvestmentsInstrument,
   TInvestmentsInstrumentShort,
@@ -193,6 +196,82 @@ export class TInvestmentsService implements OnModuleInit, ITInvestmentsService {
     }
   }
 
+  /** Счета приложения: идентификатор, название и тип. */
+  public async getAccounts(
+    context: IContext,
+  ): Promise<Result<TInvestAccount[], Error>> {
+    context.startSection('t-investments.service.get-accounts');
+    try {
+      const response = await this.call('get the accounts', () =>
+        this.rest.usersServiceGetAccounts({}),
+      );
+      const accounts = readList(response, 'accounts', readAccount);
+      return accounts === undefined
+        ? Result.fail(
+            new AppError('Unexpected response of T-Invest API to the accounts'),
+          )
+        : Result.success(accounts);
+    } catch (error) {
+      return Result.fail(toTInvestmentsError('get the accounts', error));
+    } finally {
+      context.endSection('t-investments.service.get-accounts');
+    }
+  }
+
+  /** Позиции инструментов портфеля счёта. */
+  public async getPortfolio(
+    context: IContext,
+    accountId: string,
+  ): Promise<Result<TInvestInstrumentPosition[], Error>> {
+    context.startSection('t-investments.service.get-portfolio');
+    try {
+      const response = await this.call('get the portfolio', () =>
+        this.rest.operationsServiceGetPortfolio({ accountId }),
+      );
+      const positions = readList(response, 'positions', (value) =>
+        readQuantityPosition(value, 'figi'),
+      );
+      return positions === undefined
+        ? Result.fail(
+            new AppError(
+              'Unexpected response of T-Invest API to the portfolio',
+            ),
+          )
+        : Result.success(positions);
+    } catch (error) {
+      return Result.fail(toTInvestmentsError('get the portfolio', error));
+    } finally {
+      context.endSection('t-investments.service.get-portfolio');
+    }
+  }
+
+  /** Денежные позиции счёта: доступные плюс заблокированные. */
+  public async getMoneyPositions(
+    context: IContext,
+    accountId: string,
+  ): Promise<Result<TInvestMoneyPosition[], Error>> {
+    context.startSection('t-investments.service.get-money-positions');
+    try {
+      const response = await this.call('get the money positions', () =>
+        this.rest.operationsServiceGetPositions({ accountId }),
+      );
+      const positions = readList(response, 'money', (value) =>
+        readMoneyPosition(value),
+      );
+      return positions === undefined
+        ? Result.fail(
+            new AppError(
+              'Unexpected response of T-Invest API to the money positions',
+            ),
+          )
+        : Result.success(positions);
+    } catch (error) {
+      return Result.fail(toTInvestmentsError('get the money positions', error));
+    } finally {
+      context.endSection('t-investments.service.get-money-positions');
+    }
+  }
+
   public async getLastPrices(
     context: IContext,
     figis: readonly string[],
@@ -357,6 +436,61 @@ function rawInstrument(response: unknown): Record<string, unknown> | undefined {
     string,
     unknown
   >;
+}
+
+/** Счёт приложения: id, name, type; без обязательных — пропускается. */
+function readAccount(value: unknown): TInvestAccount | undefined {
+  if (typeof value !== 'object' || value === null) {
+    return undefined;
+  }
+
+  const { id, name, type } = value as Record<string, unknown>;
+  if (typeof id !== 'string' || id === '') {
+    return undefined;
+  }
+
+  return {
+    id,
+    name: typeof name === 'string' ? name : '',
+    type: typeof type === 'string' ? type : '',
+  };
+}
+
+/** Позиция с количеством: ключ keyName и units/nano; неполная — undefined. */
+function readQuantityPosition(
+  value: unknown,
+  keyName: 'figi',
+): TInvestInstrumentPosition | undefined {
+  if (typeof value !== 'object' || value === null) {
+    return undefined;
+  }
+
+  const fields = value as Record<string, unknown>;
+  const key = fields[keyName];
+  const quantity = readQuotation(fields.quantity);
+  if (typeof key !== 'string' || key === '' || quantity === undefined) {
+    return undefined;
+  }
+
+  return { figi: key, quantity };
+}
+
+/** Денежная позиция: валюта и сумма available + blocked. */
+function readMoneyPosition(value: unknown): TInvestMoneyPosition | undefined {
+  if (typeof value !== 'object' || value === null) {
+    return undefined;
+  }
+
+  const fields = value as Record<string, unknown>;
+  const currency = fields.currency;
+  const available = readQuotation(fields.availableValue);
+  const blocked = readQuotation(fields.blockedValue);
+  if (typeof currency !== 'string' || currency === '') {
+    return undefined;
+  }
+
+  const quantity = new Decimal(available ?? 0).plus(blocked ?? 0);
+  return { currency, quantity: quantity.toFixed() };
 }
 
 /** Номинал облигации: значение из units/nano; нет номинала — undefined. */

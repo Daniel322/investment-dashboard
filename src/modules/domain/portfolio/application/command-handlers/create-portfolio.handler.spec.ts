@@ -76,6 +76,10 @@ describe('CreatePortfolioCommandHandler', () => {
       id: portfolioId,
       name: 'Broker',
       parent_id: null,
+      position_source: null,
+      account_id: null,
+      auto_add: true,
+      auto_delete: false,
       created_at: now,
       updated_at: now,
     });
@@ -239,6 +243,7 @@ function repositoryFake(
     deleteById: jest.fn(),
     findDescendantIds: jest.fn(),
     lockTree: jest.fn(),
+    listBound: jest.fn(),
     ...methods,
   };
 }
@@ -281,6 +286,10 @@ function createRecord(
     id: 'portfolio-1',
     name: 'Broker',
     parent_id: null,
+    position_source: null,
+    account_id: null,
+    auto_add: true,
+    auto_delete: false,
     created_at: new Date('2024-06-01T00:00:00.000Z'),
     updated_at: new Date('2024-06-01T00:00:00.000Z'),
     ...overrides,

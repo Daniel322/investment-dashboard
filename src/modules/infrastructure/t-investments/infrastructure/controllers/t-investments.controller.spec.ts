@@ -27,11 +27,19 @@ describe('TInvestmentsController over HTTP', () => {
   let findInstruments: jest.MockedFunction<
     ITInvestmentsService['findInstruments']
   >;
+  let getAccounts: jest.MockedFunction<ITInvestmentsService['getAccounts']>;
+  let getPortfolio: jest.MockedFunction<ITInvestmentsService['getPortfolio']>;
+  let getMoneyPositions: jest.MockedFunction<
+    ITInvestmentsService['getMoneyPositions']
+  >;
   let getPrice: jest.MockedFunction<TInvestmentsAssetPriceAdapter['getPrice']>;
   let app: INestApplication<Server>;
 
   beforeEach(async () => {
     findInstruments = jest.fn().mockResolvedValue(Result.success([sber]));
+    getAccounts = jest.fn().mockResolvedValue(Result.success([]));
+    getPortfolio = jest.fn().mockResolvedValue(Result.success([]));
+    getMoneyPositions = jest.fn().mockResolvedValue(Result.success([]));
     getPrice = jest
       .fn()
       .mockResolvedValue(Result.success(Price.fromMinor(357000000)));
@@ -44,7 +52,15 @@ describe('TInvestmentsController over HTTP', () => {
           provide: APP_PIPE,
           useValue: new ValidationPipe({ transform: true }),
         },
-        { provide: ITInvestmentsService, useValue: { findInstruments } },
+        {
+          provide: ITInvestmentsService,
+          useValue: {
+            findInstruments,
+            getAccounts,
+            getPortfolio,
+            getMoneyPositions,
+          },
+        },
         { provide: ITInvestmentsAssetPriceAdapter, useValue: { getPrice } },
       ],
     }).compile();
@@ -145,6 +161,62 @@ describe('TInvestmentsController over HTTP', () => {
 
       await request(app.getHttpServer())
         .get('/api/v1/mod/t-investments/prices/sber')
+        .expect(500);
+    });
+  });
+
+  describe('GET /api/v1/mod/t-investments/accounts', () => {
+    it('responds with the accounts', async () => {
+      getAccounts.mockResolvedValue(
+        Result.success([{ id: 'acc-1', name: 'Основной', type: 'TINKOFF' }]),
+      );
+
+      await request(app.getHttpServer())
+        .get('/api/v1/mod/t-investments/accounts')
+        .expect(200)
+        .expect({
+          accounts: [{ id: 'acc-1', name: 'Основной', type: 'TINKOFF' }],
+        });
+    });
+
+    it('responds with 500 when the accounts cannot be loaded', async () => {
+      getAccounts.mockResolvedValue(Result.fail(new Error('denied')));
+
+      await request(app.getHttpServer())
+        .get('/api/v1/mod/t-investments/accounts')
+        .expect(500);
+    });
+  });
+
+  describe('GET /api/v1/mod/t-investments/positions/:accountId', () => {
+    it('responds with instrument and money positions', async () => {
+      getPortfolio.mockResolvedValue(
+        Result.success([{ figi: 'BBG004730N88', quantity: '10.5' }]),
+      );
+      getMoneyPositions.mockResolvedValue(
+        Result.success([{ currency: 'rub', quantity: '1050.5' }]),
+      );
+
+      await request(app.getHttpServer())
+        .get('/api/v1/mod/t-investments/positions/acc-1')
+        .expect(200)
+        .expect({
+          instruments: [{ figi: 'BBG004730N88', quantity: '10.5' }],
+          money: [{ currency: 'rub', quantity: '1050.5' }],
+        });
+
+      expect(getPortfolio).toHaveBeenCalledWith(expect.anything(), 'acc-1');
+      expect(getMoneyPositions).toHaveBeenCalledWith(
+        expect.anything(),
+        'acc-1',
+      );
+    });
+
+    it('responds with 500 when the portfolio cannot be loaded', async () => {
+      getPortfolio.mockResolvedValue(Result.fail(new Error('denied')));
+
+      await request(app.getHttpServer())
+        .get('/api/v1/mod/t-investments/positions/acc-1')
         .expect(500);
     });
   });

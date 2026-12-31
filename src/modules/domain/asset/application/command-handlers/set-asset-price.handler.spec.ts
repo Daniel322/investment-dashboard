@@ -132,7 +132,7 @@ function repositoryFake(methods: Partial<IAssetRepository>): IAssetRepository {
     list: jest.fn(),
     search: jest.fn(),
     ...methods,
-  } as unknown as IAssetRepository;
+  };
 }
 
 function createCommand(): SetAssetPriceCommand {

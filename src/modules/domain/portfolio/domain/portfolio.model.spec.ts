@@ -89,9 +89,61 @@ describe('Portfolio', () => {
       id: 'portfolio-1',
       name: 'Broker 2',
       parent_id: null,
+      position_source: null,
+      account_id: null,
+      auto_add: true,
+      auto_delete: false,
       created_at: now,
       updated_at: later,
     });
+  });
+
+  it('creates a manual portfolio by default', () => {
+    const portfolio = Portfolio.create({ name: 'Broker' });
+
+    expect(portfolio.positionSource).toBeNull();
+    expect(portfolio.accountId).toBeNull();
+    expect(portfolio.autoAdd).toBe(true);
+    expect(portfolio.autoDelete).toBe(false);
+  });
+
+  it('wraps binding fields from the record', () => {
+    const portfolio = Portfolio.fromRecord(
+      createRecord({
+        position_source: 'bybit',
+        auto_add: false,
+        auto_delete: true,
+      }),
+    );
+
+    expect(portfolio.positionSource).toBe('bybit');
+    expect(portfolio.accountId).toBeNull();
+    expect(portfolio.autoAdd).toBe(false);
+    expect(portfolio.autoDelete).toBe(true);
+  });
+
+  it('binds a position source and touches updated_at', () => {
+    const portfolio = Portfolio.fromRecord(createRecord());
+    jest.setSystemTime(later);
+
+    portfolio.bindPosition('tinvest', 'account-1');
+
+    expect(portfolio.positionSource).toBe('tinvest');
+    expect(portfolio.accountId).toBe('account-1');
+    expect(portfolio.updatedAt).toEqual(later);
+  });
+
+  it('unbinds the position source and touches updated_at', () => {
+    const portfolio = Portfolio.fromRecord(
+      createRecord({ position_source: 'bybit' }),
+    );
+    jest.setSystemTime(later);
+
+    portfolio.unbindPosition();
+
+    expect(portfolio.positionSource).toBeNull();
+    expect(portfolio.accountId).toBeNull();
+    expect(portfolio.updatedAt).toEqual(later);
   });
 });
 
@@ -102,6 +154,10 @@ function createRecord(
     id: 'portfolio-1',
     name: 'Broker',
     parent_id: null,
+    position_source: null,
+    account_id: null,
+    auto_add: true,
+    auto_delete: false,
     created_at: now,
     updated_at: now,
     ...overrides,

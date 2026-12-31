@@ -35,6 +35,13 @@ export type TInvestRestApi = {
   marketDataServiceGetClosePrices(request: {
     instruments: Array<{ instrumentId: string }>;
   }): Promise<unknown>;
+  usersServiceGetAccounts(request: Record<string, never>): Promise<unknown>;
+  operationsServiceGetPortfolio(request: {
+    accountId: string;
+  }): Promise<unknown>;
+  operationsServiceGetPositions(request: {
+    accountId: string;
+  }): Promise<unknown>;
   usersServiceGetInfo(request: Record<string, never>): Promise<unknown>;
 };
 

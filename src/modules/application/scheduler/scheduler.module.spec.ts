@@ -3,9 +3,17 @@ import { Test } from '@nestjs/testing';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import { IAssetPriceAdapters } from '@application/investment-providers/application/asset-price-adapters.interface';
 import { InvestmentProvidersModule } from '@application/investment-providers/investment-providers.module';
+import { IPositionSources } from '@application/investment-providers/application/position-source.interface';
 import { AssetModule } from '@domain/asset/asset.module';
 import { EAssetType } from '@domain/asset/domain/e-asset-type';
 import { IAssetRepository } from '@domain/asset/infrastructure/repositories/asset.repository.interface';
+import { ICreateAssetCommandHandler } from '@domain/asset/application/command-handlers/create-asset.handler.provider';
+import { PortfolioModule } from '@domain/portfolio/portfolio.module';
+import { IPortfolioRepository } from '@domain/portfolio/infrastructure/repositories/portfolio.repository.interface';
+import { IPortfolioItemRepository } from '@domain/portfolio/infrastructure/repositories/portfolio-item.repository.interface';
+import { ICreatePortfolioItemCommandHandler } from '@domain/portfolio/application/command-handlers/create-portfolio-item.handler.provider';
+import { IUpdatePortfolioItemCommandHandler } from '@domain/portfolio/application/command-handlers/update-portfolio-item.handler.provider';
+import { IDeletePortfolioItemCommandHandler } from '@domain/portfolio/application/command-handlers/delete-portfolio-item.handler.provider';
 import { IEventPublisher } from '@domain/event/application/publishers/event.publisher.interface';
 import { EventModule } from '@domain/event/event.module';
 import { SchedulerModule } from './scheduler.module';
@@ -22,12 +30,14 @@ jest.mock('@nestjs/config', () => ({
  */
 describe('SchedulerModule', () => {
   /** [имя джоба, тип ассета] в порядке регистрации. */
-  const JOBS: ReadonlyArray<readonly [name: string, type: EAssetType]> = [
+  const PRICE_JOBS: ReadonlyArray<readonly [name: string, type: EAssetType]> = [
     ['update-crypto-prices', EAssetType.Crypto],
     ['update-stock-prices', EAssetType.Stock],
     ['update-bond-prices', EAssetType.Bond],
     ['update-cash-prices', EAssetType.Cash],
   ];
+  /** Все джобы модуля, включая синхронизацию позиций. */
+  const ALL_JOB_NAMES = [...PRICE_JOBS.map(([name]) => name), 'sync-positions'];
   let registry: SchedulerRegistry;
   let app: INestApplication;
 
@@ -43,6 +53,8 @@ describe('SchedulerModule', () => {
       .useModule(EventModuleStub)
       .overrideModule(InvestmentProvidersModule)
       .useModule(InvestmentProvidersModuleStub)
+      .overrideModule(PortfolioModule)
+      .useModule(PortfolioModuleStub)
       .compile();
     app = moduleRef.createNestApplication();
     await app.init();
@@ -55,20 +67,21 @@ describe('SchedulerModule', () => {
   });
 
   it('registers every price job under its own name', () => {
-    for (const [name] of JOBS) {
+    for (const [name] of PRICE_JOBS) {
       expect(registry.getCronJob(name).isActive).toBe(true);
     }
+    expect(registry.getCronJob('sync-positions').isActive).toBe(true);
     expect([...registry.getCronJobs().keys()].sort()).toEqual(
-      JOBS.map(([name]) => name).sort(),
+      ALL_JOB_NAMES.sort(),
     );
   });
 
   it('sends every price job to the handler with its own asset type', async () => {
-    for (const [name] of JOBS) {
+    for (const [name] of PRICE_JOBS) {
       await registry.getCronJob(name).fireOnTick();
     }
 
-    expect(askedTypes).toEqual(JOBS.map(([, type]) => type));
+    expect(askedTypes).toEqual(PRICE_JOBS.map(([, type]) => type));
   });
 });
 
@@ -77,8 +90,11 @@ const askedTypes: EAssetType[] = [];
 
 /** Заглушка вместо модуля ассетов: репозиторий не нужен, тики до него не доходят. */
 @Module({
-  providers: [{ provide: IAssetRepository, useValue: {} }],
-  exports: [IAssetRepository],
+  providers: [
+    { provide: IAssetRepository, useValue: {} },
+    { provide: ICreateAssetCommandHandler, useValue: {} },
+  ],
+  exports: [IAssetRepository, ICreateAssetCommandHandler],
 })
 class AssetModuleStub {}
 
@@ -102,7 +118,33 @@ class EventModuleStub {}
         },
       },
     },
+    {
+      provide: IPositionSources,
+      useValue: { names: [], forSource: () => undefined },
+    },
   ],
-  exports: [IAssetPriceAdapters],
+  exports: [IAssetPriceAdapters, IPositionSources],
 })
 class InvestmentProvidersModuleStub {}
+
+/**
+ * Заглушка вместо модуля балансов: репозитории и обработчики элементов не
+ * нужны, тики джобов цен до них не доходят.
+ */
+@Module({
+  providers: [
+    { provide: IPortfolioRepository, useValue: {} },
+    { provide: IPortfolioItemRepository, useValue: {} },
+    { provide: ICreatePortfolioItemCommandHandler, useValue: {} },
+    { provide: IUpdatePortfolioItemCommandHandler, useValue: {} },
+    { provide: IDeletePortfolioItemCommandHandler, useValue: {} },
+  ],
+  exports: [
+    IPortfolioRepository,
+    IPortfolioItemRepository,
+    ICreatePortfolioItemCommandHandler,
+    IUpdatePortfolioItemCommandHandler,
+    IDeletePortfolioItemCommandHandler,
+  ],
+})
+class PortfolioModuleStub {}

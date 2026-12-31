@@ -163,7 +163,6 @@ describe('Price', () => {
       expect(price.times(quantity).toString()).toBe('0.00001234');
     });
   });
-
   describe('plus', () => {
     it('adds prices exactly', () => {
       const sum = Price.fromMinor(10).plus(Price.fromMinor(20));

@@ -11,12 +11,14 @@ import {
 describe('BybitController', () => {
   let getPrice: jest.MockedFunction<IBybitService['getPrice']>;
   let getBalance: jest.MockedFunction<IBybitService['getBalance']>;
+  let getPositions: jest.MockedFunction<IBybitService['getPositions']>;
   let controller: BybitController;
 
   beforeEach(() => {
     getPrice = jest.fn();
     getBalance = jest.fn();
-    controller = new BybitController({ getPrice, getBalance });
+    getPositions = jest.fn();
+    controller = new BybitController({ getPrice, getBalance, getPositions });
   });
 
   describe('getPrice', () => {
@@ -73,6 +75,32 @@ describe('BybitController', () => {
       );
     });
   });
+  describe('getPositions', () => {
+    it('returns the coin quantities as decimal strings', async () => {
+      getPositions.mockResolvedValue(
+        Result.success([
+          { coin: 'BTC', quantity: '2.25' },
+          { coin: 'ETH', quantity: '2' },
+        ]),
+      );
+
+      const response = await controller.getPositions('request-1');
+
+      expect(getPositions).toHaveBeenCalledWith(expect.any(Context));
+      expect(getPositions.mock.calls[0]?.[0].requestId).toBe('request-1');
+      expect(JSON.stringify(response)).toContain('"quantity":"2.25"');
+    });
+
+    it('responds with 500 when the positions cannot be loaded', async () => {
+      getPositions.mockResolvedValue(
+        Result.fail(new Error('Permission denied')),
+      );
+
+      await expect(controller.getPositions()).rejects.toThrow(
+        new InternalServerErrorException('Permission denied'),
+      );
+    });
+  });
 });
 
 function createBalance(): BybitBalance {
@@ -83,7 +111,7 @@ function createBalance(): BybitBalance {
     total: Price.fromMinor(100000000),
     funding: {
       equity: Price.fromMinor(100000000),
-      coins: [{ coin: 'USDT', equity: Price.fromMinor(100000000) }],
+      coins: [{ coin: 'USDT', quantity: '1' }],
     },
     trading: empty,
     earn: empty,
