@@ -37,8 +37,10 @@ describe('SetAssetPriceCommandHandler', () => {
 
     const result = await handler.handle(context, createCommand());
 
-    // порядок: чтение, публикация, перечитывание
+    // порядок: чтение → публикация → перечитывание
     expect(findById).toHaveBeenCalledTimes(2);
+    expect(callOrder(findById, 0)).toBeLessThan(callOrder(publish, 0));
+    expect(callOrder(publish, 0)).toBeLessThan(callOrder(findById, 1));
     expect(publish).toHaveBeenCalledTimes(1);
     const event = publish.mock.calls[0]?.[1] as
       AssetPriceUpdatedEvent | undefined;
@@ -135,6 +137,13 @@ function repositoryFake(methods: Partial<IAssetRepository>): IAssetRepository {
 
 function createCommand(): SetAssetPriceCommand {
   return new SetAssetPriceCommand('asset-1', Price.fromDecimal('12.5').value);
+}
+
+function callOrder(
+  mock: { mock: { invocationCallOrder: number[] } },
+  index: number,
+): number {
+  return mock.mock.invocationCallOrder[index] ?? Number.POSITIVE_INFINITY;
 }
 
 function createAsset(overrides: Partial<AssetRecord> = {}): AssetRecord {

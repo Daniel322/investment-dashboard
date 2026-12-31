@@ -78,6 +78,7 @@ describe('AssetController set asset price', () => {
     ['a non-numeric price', { price: 'abc' }],
     ['an empty price', { price: '' }],
     ['a negative price', { price: '-1' }],
+    ['a price above the 1e-8 storage limit', { price: '900000001' }],
   ])('rejects %s with 400', async (_case, body) => {
     await expect(
       controller.setPrice('asset-1', body, 'request-1'),

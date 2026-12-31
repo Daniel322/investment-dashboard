@@ -78,7 +78,7 @@ export class AssetController {
       throw new InternalServerErrorException(result.exception.message);
     }
 
-    return { ...toAssetResponse(result.value), currency: ECurrency.Usd };
+    return toAssetResponse(result.value);
   }
 
   /** Единственный маршрут ассетов, переводящий «не найдено» в 404. */
@@ -96,7 +96,7 @@ export class AssetController {
       throw toHttpException(result.exception);
     }
 
-    return { ...toAssetResponse(result.value), currency: ECurrency.Usd };
+    return toAssetResponse(result.value);
   }
 
   @Get('list')
@@ -162,6 +162,14 @@ export class AssetController {
 
     if (price.value.isNegative()) {
       throw new BadRequestException('Asset price cannot be negative');
+    }
+
+    // Цена должна помещаться в единицы 1e-8 USD: иначе Price.minor бросит
+    // TypeError уже в обработчике, и запрос получит 500 вместо 400.
+    try {
+      void price.value.minor;
+    } catch (error) {
+      throw new BadRequestException((error as TypeError).message);
     }
 
     return price.value;

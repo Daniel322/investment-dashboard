@@ -126,6 +126,11 @@ describe('AssetController over HTTP', () => {
     });
 
     it.each([
+      [
+        'a missing price',
+        '/api/v1/assets/01890a5d-ac96-774b-bcce-b302099a8061/price',
+        {},
+      ],
       ['a non-uuid id', '/api/v1/assets/not-a-uuid/price', { price: '12.5' }],
       [
         'a non-numeric price',
