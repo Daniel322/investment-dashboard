@@ -69,6 +69,7 @@ describe('TInvestmentsPositionSource', () => {
         type: 'stock',
         quantity: '10',
       },
+      { name: 'rub', slug: 'rub', type: 'cash', quantity: '1050.5' },
     ]);
   });
 
@@ -97,6 +98,7 @@ describe('TInvestmentsPositionSource', () => {
         type: 'bond',
         quantity: '5',
       },
+      { name: 'rub', slug: 'rub', type: 'cash', quantity: '1050.5' },
     ]);
   });
 
@@ -137,6 +139,7 @@ describe('TInvestmentsPositionSource', () => {
         type: 'gold',
         quantity: '3',
       },
+      { name: 'rub', slug: 'rub', type: 'cash', quantity: '1050.5' },
     ]);
   });
 
