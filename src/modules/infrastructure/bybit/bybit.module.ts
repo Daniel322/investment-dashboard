@@ -7,6 +7,10 @@ import {
 } from '@infrastructure/bybit/infrastructure/adapters/bybit-asset-price.adapter.provider';
 import { BybitController } from '@infrastructure/bybit/infrastructure/controllers/bybit.controller';
 import { BybitPositionSource } from '@infrastructure/bybit/infrastructure/positions/bybit-position-source';
+import {
+  bybitPositionSourceProvider,
+  IBybitPositionSource,
+} from '@infrastructure/bybit/infrastructure/positions/bybit-position-source.provider';
 import { BybitService } from '@infrastructure/bybit/infrastructure/services/bybit.service';
 import { bybitServiceProvider } from '@infrastructure/bybit/infrastructure/services/bybit.service.provider';
 
@@ -18,7 +22,8 @@ import { bybitServiceProvider } from '@infrastructure/bybit/infrastructure/servi
     BybitAssetPriceAdapter,
     bybitAssetPriceAdapterProvider,
     BybitPositionSource,
+    bybitPositionSourceProvider,
   ],
-  exports: [IBybitService, IBybitAssetPriceAdapter, BybitPositionSource],
+  exports: [IBybitService, IBybitAssetPriceAdapter, IBybitPositionSource],
 })
 export class BybitModule {}

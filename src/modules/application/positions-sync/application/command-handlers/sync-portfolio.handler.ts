@@ -39,12 +39,17 @@ export type SyncChangedEntry = {
 
 /** Строка отчёта о записи, которую синхронизировать не удалось. */
 export type SyncFailedEntry = {
-  slug: string;
+  /** Слаг записи счёта, если он у неё есть. */
+  slug?: string;
+  /** Ассет элемента, если сбой случился на исчезнувшем элементе. */
+  assetId?: string;
   reason: string;
 };
 
 /** Итог сверки баланса с источником позиций. */
 export type SyncReport = {
+  /** Ассеты, созданные синхронизацией. */
+  createdAssets: string[];
   /** Новые элементы баланса (ассет мог быть создан автоматически). */
   created: SyncChangedEntry[];
   /** Элементы с изменившимся количеством. */
@@ -98,7 +103,7 @@ export class SyncPortfolioCommandHandler {
     context: IContext,
     command: SyncPortfolioCommand,
   ): Promise<Result<SyncReport, Error>> {
-    context.startSection('sync-portfolio.handler');
+    context.startSection('sync-portfolio.handler.handle');
 
     try {
       const found = await this.portfolios.findById(
@@ -118,7 +123,7 @@ export class SyncPortfolioCommandHandler {
       const report = await this.sync(context, portfolio);
       return report;
     } finally {
-      context.endSection('sync-portfolio.handler');
+      context.endSection('sync-portfolio.handler.handle');
     }
   }
 
@@ -126,6 +131,30 @@ export class SyncPortfolioCommandHandler {
     context: IContext,
     portfolio: PortfolioRecord,
   ): Promise<Result<SyncReport, Error>> {
+    if (
+      portfolio.position_source === 'bybit' &&
+      portfolio.account_id !== null &&
+      portfolio.account_id !== undefined
+    ) {
+      return Result.fail(
+        new ConflictError(
+          'Account id must be empty for the bybit position source',
+        ),
+      );
+    }
+
+    if (
+      portfolio.position_source === 'bybit' &&
+      portfolio.account_id !== null &&
+      portfolio.account_id !== undefined
+    ) {
+      return Result.fail(
+        new ConflictError(
+          'Account id must be empty for the bybit position source',
+        ),
+      );
+    }
+
     // undefined в записи означает то же, что и null: привязки нет.
     if (
       portfolio.position_source === null ||
@@ -166,6 +195,7 @@ export class SyncPortfolioCommandHandler {
     }
 
     const report: SyncReport = {
+      createdAssets: [],
       created: [],
       updated: [],
       deleted: [],
@@ -205,16 +235,6 @@ export class SyncPortfolioCommandHandler {
     matchedAssets: Set<string>,
     report: SyncReport,
   ): Promise<void> {
-    const slugResult = Slug.create(record.slug);
-    if (slugResult.isExceptional()) {
-      report.failed.push({
-        slug: record.slug,
-        reason: slugResult.exception.message,
-      });
-      return;
-    }
-    const slug = slugResult.value;
-
     const type = TYPE_BY_RECORD[record.type];
     if (type === undefined) {
       report.failed.push({
@@ -224,11 +244,35 @@ export class SyncPortfolioCommandHandler {
       return;
     }
 
+    // У золота слага нет: ассет ищется по типу, поэтому слаг не проверяется.
+    let slug: Slug | undefined;
+    if (type !== EAssetType.Gold) {
+      const slugResult = Slug.create(record.slug);
+      if (slugResult.isExceptional()) {
+        report.failed.push({
+          slug: record.slug,
+          reason: slugResult.exception.message,
+        });
+        return;
+      }
+      slug = slugResult.value;
+    }
+
     const quantity = Quantity.fromDecimal(record.quantity);
     if (quantity.isExceptional()) {
       report.failed.push({
         slug: record.slug,
         reason: quantity.exception.message,
+      });
+      return;
+    }
+
+    // Пыль с нулевым количеством: ассет зря не создаётся, элемент, если он
+    // был, уйдёт в ветку исчезнувших.
+    if (!quantity.value.isPositive()) {
+      report.failed.push({
+        slug: record.slug,
+        reason: 'Quantity must be positive',
       });
       return;
     }
@@ -306,14 +350,35 @@ export class SyncPortfolioCommandHandler {
     context: IContext,
     portfolio: PortfolioRecord,
     record: AccountPositionRecord,
-    slug: Slug,
+    slug: Slug | undefined,
     type: EAssetType,
     report: SyncReport,
   ): Promise<AssetRecord | undefined> {
-    const found = await this.assets.findBySlug(context, slug.toString());
+    // У золота слага нет: единственный ассет золота ищется по типу,
+    // автосоздание золота — вне рамок карточки.
+    if (type === EAssetType.Gold) {
+      const found = await this.assets.findByType(context, type);
+      if (found.isExceptional()) {
+        report.failed.push({
+          slug: record.slug,
+          reason: found.exception.message,
+        });
+        return undefined;
+      }
+
+      const existing = found.value[0];
+      if (existing !== undefined) {
+        return existing;
+      }
+
+      report.withoutAsset.push({ slug: record.slug });
+      return undefined;
+    }
+
+    const found = await this.assets.findBySlug(context, slug!.toString());
     if (found.isExceptional()) {
       report.failed.push({
-        slug: slug.toString(),
+        slug: slug!.toString(),
         reason: found.exception.message,
       });
       return undefined;
@@ -325,22 +390,23 @@ export class SyncPortfolioCommandHandler {
     }
 
     if (!portfolio.auto_add) {
-      report.withoutAsset.push({ slug: slug.toString() });
+      report.withoutAsset.push({ slug: slug!.toString() });
       return undefined;
     }
 
     const created = await this.createAssetHandler.handle(
       context,
-      new CreateAssetCommand(record.name, slug, type, Price.fromMinor(0), 0),
+      new CreateAssetCommand(record.name, slug!, type, Price.fromMinor(0), 0),
     );
     if (created.isExceptional()) {
       report.failed.push({
-        slug: slug.toString(),
+        slug: slug!.toString(),
         reason: created.exception.message,
       });
       return undefined;
     }
 
+    report.createdAssets.push(slug!.toString());
     return created.value;
   }
 
@@ -362,7 +428,7 @@ export class SyncPortfolioCommandHandler {
     );
     if (deleted.isExceptional()) {
       report.failed.push({
-        slug: item.asset_id,
+        assetId: item.asset_id,
         reason: deleted.exception.message,
       });
       return;

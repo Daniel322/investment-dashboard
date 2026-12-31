@@ -176,6 +176,12 @@ export class PortfolioController {
       throw new BadRequestException('Account id requires a position source');
     }
 
+    if (body.positionSource === 'bybit' && body.accountId) {
+      throw new BadRequestException(
+        'Account id must be empty for the bybit position source',
+      );
+    }
+
     if (body.positionSource === 'tinvest' && !body.accountId) {
       throw new BadRequestException(
         'Account id is required for the tintvest position source',

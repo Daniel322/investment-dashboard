@@ -1,8 +1,6 @@
 import { IContext } from '@common/context/context.interface';
 import { Result } from '@common/utils/result';
 
-export const IPositionSource = Symbol('IPositionSource');
-
 /** Запись счёта: что и сколько лежит у приложения. */
 export type AccountPositionRecord = {
   /** Имя ассета, например "Bitcoin" или "BTC". */

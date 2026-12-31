@@ -143,6 +143,57 @@ describe('TInvestmentsPositionSource', () => {
     ]);
   });
 
+  it('fails the whole sync when an instrument lookup fails', async () => {
+    getPortfolio.mockResolvedValue(
+      Result.success([
+        { figi: btcInstrument.figi, quantity: '10' },
+        { figi: bondInstrument.figi, quantity: '5' },
+      ]),
+    );
+    getInstrument
+      .mockResolvedValueOnce(Result.success(btcInstrument))
+      .mockResolvedValueOnce(Result.fail(new Error('lookup failed')));
+
+    const result = await source.positions(context, 'acc-1');
+
+    expect(result.isExceptional()).toBe(true);
+    expect(result.exception.message).toBe('lookup failed');
+  });
+
+  it('emits futures with their raw kind for the failed report', async () => {
+    const futures: TInvestmentsInstrument = {
+      ...btcInstrument,
+      figi: 'BBG012345678',
+      ticker: 'NGZ5',
+      name: 'Фьючерс',
+      type: 'INSTRUMENT_TYPE_FUTURES',
+    };
+    getPortfolio.mockResolvedValue(
+      Result.success([{ figi: futures.figi, quantity: '4' }]),
+    );
+    getInstrument.mockResolvedValue(Result.success(futures));
+    getMoneyPositions.mockResolvedValue(Result.success([]));
+
+    const result = await source.positions(context, 'acc-1');
+
+    expect(result.value).toEqual([
+      expect.objectContaining({
+        slug: 'ngz5',
+        type: 'INSTRUMENT_TYPE_FUTURES',
+        quantity: '4',
+      }),
+    ]);
+  });
+
+  it('fails when the account id is missing', async () => {
+    const result = await source.positions(context, null);
+
+    expect(result.isExceptional()).toBe(true);
+    expect(result.exception.message).toBe(
+      'The tintvest source requires an account id',
+    );
+  });
+
   it('passes the portfolio error as is', async () => {
     const error = new Error('portfolio failed');
     getPortfolio.mockResolvedValue(Result.fail(error));

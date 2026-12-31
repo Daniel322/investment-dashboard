@@ -46,14 +46,25 @@ export class SyncPositionsCron {
     }
 
     for (const portfolio of bound.value) {
-      const result = await this.syncHandler.handle(
-        new Context(randomUUID()),
-        new SyncPortfolioCommand(portfolio.id),
-      );
-      if (result.isExceptional()) {
+      // Сбой одного баланса не останавливает остальные: и Result, и баг-уровня
+      // исключение гасятся здесь и попадают в лог.
+      try {
+        const result = await this.syncHandler.handle(
+          new Context(randomUUID()),
+          new SyncPortfolioCommand(portfolio.id),
+        );
+        if (result.isExceptional()) {
+          this.logger.error(
+            `Cron job "${JOB_NAME}" failed for portfolio "${portfolio.id}": ${result.exception.message}`,
+            result.exception.stack,
+          );
+        }
+      } catch (error) {
         this.logger.error(
-          `Cron job "${JOB_NAME}" failed for portfolio "${portfolio.id}": ${result.exception.message}`,
-          result.exception.stack,
+          `Cron job "${JOB_NAME}" failed for portfolio "${portfolio.id}": ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+          error instanceof Error ? error.stack : undefined,
         );
       }
     }

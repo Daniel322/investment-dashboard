@@ -43,6 +43,7 @@ describe('SyncPortfolioCommandHandler', () => {
     IPortfolioItemRepository['findByPortfolio']
   >;
   let findBySlug: jest.MockedFunction<IAssetRepository['findBySlug']>;
+  let findByType: jest.MockedFunction<IAssetRepository['findByType']>;
   let createAsset: jest.MockedFunction<CreateAssetCommandHandler['handle']>;
   let createItem: jest.MockedFunction<
     CreatePortfolioItemCommandHandler['handle']
@@ -60,6 +61,7 @@ describe('SyncPortfolioCommandHandler', () => {
     findById = jest.fn().mockResolvedValue(Result.success(boundPortfolio()));
     findByPortfolio = jest.fn().mockResolvedValue(Result.success([]));
     findBySlug = jest.fn().mockResolvedValue(Result.success([btcAsset]));
+    findByType = jest.fn().mockResolvedValue(Result.success([]));
     createAsset = jest
       .fn()
       .mockImplementation((_context: unknown, command: CreateAssetCommand) =>
@@ -101,7 +103,7 @@ describe('SyncPortfolioCommandHandler', () => {
     handler = new SyncPortfolioCommandHandler(
       fake<IPortfolioRepository>({ findById }),
       fake<IPortfolioItemRepository>({ findByPortfolio }),
-      fake<IAssetRepository>({ findBySlug }),
+      fake<IAssetRepository>({ findBySlug, findByType }),
       fake<CreateAssetCommandHandler>({ handle: createAsset }),
       fake<CreatePortfolioItemCommandHandler>({ handle: createItem }),
       fake<UpdatePortfolioItemCommandHandler>({ handle: updateItem }),
@@ -122,7 +124,7 @@ describe('SyncPortfolioCommandHandler', () => {
       new SyncPortfolioCommand(portfolioId),
     );
 
-    expect(positions).toHaveBeenCalledWith(context, 'account-1');
+    expect(positions).toHaveBeenCalledWith(context, null);
     expect(createAsset).toHaveBeenCalledWith(
       context,
       expect.objectContaining({
@@ -143,6 +145,7 @@ describe('SyncPortfolioCommandHandler', () => {
 
     expect(result.isSuccess()).toBe(true);
     expect(result.value).toEqual({
+      createdAssets: ['btc'],
       created: [{ assetId: 'asset-new', quantity: '2' }],
       updated: [],
       deleted: [],
@@ -206,6 +209,7 @@ describe('SyncPortfolioCommandHandler', () => {
     expect(updateItem).not.toHaveBeenCalled();
     expect(deleteItem).not.toHaveBeenCalled();
     expect(result.value).toEqual({
+      createdAssets: [],
       created: [],
       updated: [],
       deleted: [],
@@ -251,7 +255,6 @@ describe('SyncPortfolioCommandHandler', () => {
     findById.mockResolvedValue(
       Result.success(boundPortfolio({ auto_add: false })),
     );
-    findBySlug.mockResolvedValue(Result.success([]));
     findBySlug.mockResolvedValue(Result.success([]));
 
     const result = await handler.handle(
@@ -323,6 +326,126 @@ describe('SyncPortfolioCommandHandler', () => {
     ]);
   });
 
+  it('matches the gold record by type without a slug and without creating', async () => {
+    const goldAsset: AssetRecord = {
+      ...btcAsset,
+      id: 'asset-gold',
+      name: 'Gold',
+      slug: 'gold',
+      type: EAssetType.Gold,
+    };
+    positions.mockResolvedValue(
+      Result.success([
+        { name: 'Золото', slug: 'gldrub_tom', type: 'gold', quantity: '3' },
+      ]),
+    );
+    findBySlug.mockClear();
+    findByType.mockResolvedValue(Result.success([goldAsset]));
+
+    const result = await handler.handle(
+      context,
+      new SyncPortfolioCommand(portfolioId),
+    );
+
+    expect(findBySlug).not.toHaveBeenCalled();
+    expect(findByType).toHaveBeenCalledWith(context, EAssetType.Gold);
+    expect(createAsset).not.toHaveBeenCalled();
+    expect(createItem.mock.calls[0][1].assetId).toBe('asset-gold');
+    expect(result.value.created).toEqual([
+      { assetId: 'asset-gold', quantity: '3' },
+    ]);
+  });
+
+  it('reports gold without an asset when none exists and never creates it', async () => {
+    positions.mockResolvedValue(
+      Result.success([
+        { name: 'Золото', slug: 'gldrub_tom', type: 'gold', quantity: '3' },
+      ]),
+    );
+    findByType.mockResolvedValue(Result.success([]));
+
+    const result = await handler.handle(
+      context,
+      new SyncPortfolioCommand(portfolioId),
+    );
+
+    expect(createAsset).not.toHaveBeenCalled();
+    expect(result.value.withoutAsset).toEqual([{ slug: 'gldrub_tom' }]);
+  });
+
+  it('keeps a gold item matched and untouched across syncs', async () => {
+    const goldAsset: AssetRecord = {
+      ...btcAsset,
+      id: 'asset-gold',
+      name: 'Gold',
+      slug: 'gold',
+      type: EAssetType.Gold,
+    };
+    positions.mockResolvedValue(
+      Result.success([
+        { name: 'Золото', slug: 'gldrub_tom', type: 'gold', quantity: '3' },
+      ]),
+    );
+    findByType.mockResolvedValue(Result.success([goldAsset]));
+    findByPortfolio.mockResolvedValue(
+      Result.success([itemRecord({ asset_id: 'asset-gold', quantity: '3' })]),
+    );
+
+    const result = await handler.handle(
+      context,
+      new SyncPortfolioCommand(portfolioId),
+    );
+
+    expect(deleteItem).not.toHaveBeenCalled();
+    expect(updateItem).not.toHaveBeenCalled();
+    expect(result.value).toEqual({
+      createdAssets: [],
+      created: [],
+      updated: [],
+      deleted: [],
+      left: [],
+      withoutAsset: [],
+      failed: [],
+    });
+  });
+
+  it('reports a zero-quantity record without creating an asset', async () => {
+    positions.mockResolvedValue(
+      Result.success([
+        { name: 'BNB', slug: 'bnb', type: 'crypto', quantity: '0' },
+      ]),
+    );
+
+    const result = await handler.handle(
+      context,
+      new SyncPortfolioCommand(portfolioId),
+    );
+
+    expect(createAsset).not.toHaveBeenCalled();
+    expect(createItem).not.toHaveBeenCalled();
+    expect(result.value.failed).toEqual([
+      expect.objectContaining({ slug: 'bnb' }),
+    ]);
+  });
+
+  it('retirement failure is reported with the asset id', async () => {
+    findById.mockResolvedValue(
+      Result.success(boundPortfolio({ auto_delete: true })),
+    );
+    findByPortfolio.mockResolvedValue(Result.success([itemRecord()]));
+    positions.mockResolvedValue(Result.success([]));
+    deleteItem.mockResolvedValue(Result.fail(new Error('delete failed')));
+
+    const result = await handler.handle(
+      context,
+      new SyncPortfolioCommand(portfolioId),
+    );
+
+    expect(result.value.failed).toEqual([
+      { assetId: 'asset-btc', reason: 'delete failed' },
+    ]);
+  });
+
   it('fails with not found when the portfolio does not exist', async () => {
     findById.mockResolvedValue(Result.success(undefined));
 
@@ -349,6 +472,27 @@ describe('SyncPortfolioCommandHandler', () => {
     expect(result.exception.message).toBe(
       'Portfolio portfolio-1 is not bound to a position source',
     );
+  });
+
+  it('rejects bybit binding with an account id', async () => {
+    findById.mockResolvedValue(
+      Result.success({
+        ...boundPortfolio(),
+        position_source: 'bybit',
+        account_id: 'account-1',
+      } as unknown as PortfolioRecord),
+    );
+
+    const result = await handler.handle(
+      context,
+      new SyncPortfolioCommand(portfolioId),
+    );
+
+    expect(result.isExceptional()).toBe(true);
+    expect(result.exception.message).toBe(
+      'Account id must be empty for the bybit position source',
+    );
+    expect(positions).not.toHaveBeenCalled();
   });
 
   it('fails with conflict when the source is not registered', async () => {
@@ -395,7 +539,7 @@ function boundPortfolio(
     name: 'Bybit',
     parent_id: null,
     position_source: 'bybit',
-    account_id: 'account-1',
+    account_id: null,
     auto_add: true,
     auto_delete: false,
     created_at: new Date('2024-01-01T00:00:00.000Z'),

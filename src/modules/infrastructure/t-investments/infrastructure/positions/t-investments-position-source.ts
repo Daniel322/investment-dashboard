@@ -1,9 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { IContext } from '@common/context/context.interface';
+import { AppError } from '@common/errors/app.error';
 import { Result } from '@common/utils/result';
 import {
   ITInvestmentsService,
   TInvestInstrumentPosition,
+  TInvestmentsInstrument,
 } from '@infrastructure/t-investments/application/t-investments.service.interface';
 import {
   AccountPositionRecord,
@@ -45,7 +47,7 @@ export class TInvestmentsPositionSource implements PositionSource {
   ): Promise<Result<AccountPositionRecord[], Error>> {
     if (accountId === null || accountId === '') {
       return Result.fail(
-        new Error('The tintvest source requires an account id'),
+        new AppError('The tintvest source requires an account id'),
       );
     }
 
@@ -56,7 +58,17 @@ export class TInvestmentsPositionSource implements PositionSource {
 
     const records: AccountPositionRecord[] = [];
     for (const position of portfolio.value) {
-      const record = await this.instrumentRecord(context, position);
+      // Сбой разбора одной позиции останавливает сверку: иначе элемент
+      // «исчезнувшей» позиции сотрёт автоудаление, хотя позиция жива.
+      const instrument = await this.service.getInstrument(
+        context,
+        position.figi,
+      );
+      if (instrument.isExceptional()) {
+        return Result.fail(instrument.exception);
+      }
+
+      const record = this.instrumentRecord(instrument.value, position);
       if (record !== undefined) {
         records.push(record);
       }
@@ -80,19 +92,14 @@ export class TInvestmentsPositionSource implements PositionSource {
   }
 
   /** Запись счёта по инструменту; валюты пропускаются, кроме золота. */
-  private async instrumentRecord(
-    context: IContext,
+  private instrumentRecord(
+    instrument: TInvestmentsInstrument,
     position: TInvestInstrumentPosition,
-  ): Promise<AccountPositionRecord | undefined> {
-    const instrument = await this.service.getInstrument(context, position.figi);
-    if (instrument.isExceptional() || instrument.value === undefined) {
-      return undefined;
-    }
-
-    const kind = instrument.value.type;
+  ): AccountPositionRecord | undefined {
+    const kind = instrument.type;
     if (
       kind === 'INSTRUMENT_TYPE_CURRENCY' &&
-      instrument.value.ticker !== GOLD_TICKER
+      instrument.ticker !== GOLD_TICKER
     ) {
       // Валютная пара портфеля: наличные этой валюты уже в денежном блоке.
       return undefined;
@@ -100,18 +107,18 @@ export class TInvestmentsPositionSource implements PositionSource {
 
     const type = SUPPORTED_KINDS[kind];
     if (type === undefined) {
-      // Фьючерсы, опционы, ноты: не поддерживаются, попадут в отчёт.
+      // Фьючерсы, опционы, ноты: не поддерживаются, попадут в отчёт failed.
       return {
-        name: instrument.value.name,
-        slug: instrument.value.ticker.toLowerCase(),
+        name: instrument.name,
+        slug: instrument.ticker.toLowerCase(),
         type: kind,
         quantity: position.quantity,
       };
     }
 
     return {
-      name: instrument.value.name,
-      slug: instrument.value.ticker.toLowerCase(),
+      name: instrument.name,
+      slug: instrument.ticker.toLowerCase(),
       type,
       quantity: position.quantity,
     };

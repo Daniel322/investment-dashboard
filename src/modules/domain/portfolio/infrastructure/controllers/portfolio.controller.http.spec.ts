@@ -365,6 +365,7 @@ describe('PortfolioController over HTTP', () => {
       ['an account without a source', { accountId: 'account-1' }],
       ['tinvest without an account', { positionSource: 'tinvest' }],
       ['an unknown source', { positionSource: 'binance' }],
+      ['bybit with an account', { positionSource: 'bybit', accountId: 'acc' }],
       ['a string autoAdd', { autoAdd: 'yes' }],
       ['a string autoDelete', { autoDelete: 'no' }],
     ])('rejects %s with 400', async (_case, body) => {

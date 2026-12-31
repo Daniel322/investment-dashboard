@@ -316,6 +316,24 @@ describe('UpdatePortfolioCommandHandler', () => {
       expect(result.isSuccess()).toBe(true);
     });
 
+    it('rejects bybit binding with an account id', async () => {
+      const result = await handler.handle(
+        context,
+        new UpdatePortfolioCommand(
+          'portfolio-1',
+          undefined,
+          undefined,
+          'bybit',
+          'account-1',
+        ),
+      );
+
+      expect(result.isExceptional()).toBe(true);
+      expect(result.exception.message).toBe(
+        'Account id must be empty for the bybit position source',
+      );
+    });
+
     it('updates flags alone without touching the binding', async () => {
       save.mockClear();
 

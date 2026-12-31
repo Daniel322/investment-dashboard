@@ -37,6 +37,7 @@ describe('SyncPositionsCron', () => {
       );
     handle = jest.fn().mockResolvedValue(
       Result.success({
+        createdAssets: [],
         created: [],
         updated: [],
         deleted: [],
@@ -100,6 +101,7 @@ describe('SyncPositionsCron', () => {
       .mockResolvedValueOnce(Result.fail(new Error('bybit down')))
       .mockResolvedValueOnce(
         Result.success({
+          createdAssets: [],
           created: [],
           updated: [],
           deleted: [],
@@ -114,6 +116,32 @@ describe('SyncPositionsCron', () => {
     expect(handle).toHaveBeenCalledTimes(2);
     expect(error).toHaveBeenCalledWith(
       'Cron job "sync-positions" failed for portfolio "portfolio-1": bybit down',
+      expect.any(String),
+    );
+  });
+
+  it('keeps syncing and logs when the handler throws', async () => {
+    handle.mockRejectedValueOnce(new Error('bug')).mockResolvedValueOnce(
+      Result.success({
+        createdAssets: [],
+        created: [],
+        updated: [],
+        deleted: [],
+        left: [],
+        withoutAsset: [],
+        failed: [],
+      }),
+    );
+
+    await registry.getCronJob('sync-positions').fireOnTick();
+
+    expect(handle).toHaveBeenCalledTimes(2);
+    expect(error).toHaveBeenCalledWith(
+      'Cron job "sync-positions" failed for portfolio "portfolio-1": bug',
+      expect.any(String),
+    );
+    expect(error).not.toHaveBeenCalledWith(
+      expect.stringContaining('portfolio-2'),
       expect.any(String),
     );
   });

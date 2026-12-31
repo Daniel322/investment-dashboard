@@ -66,6 +66,18 @@ export class UpdatePortfolioCommandHandler implements CommandHandler<
         );
       }
 
+      if (
+        command.positionSource === 'bybit' &&
+        command.accountId !== undefined &&
+        command.accountId !== null
+      ) {
+        return Result.fail(
+          new AppError(
+            'Account id must be empty for the bybit position source',
+          ),
+        );
+      }
+
       return await this.updatePortfolio(context, command);
     } finally {
       context.endSection('update-portfolio.handler.handle');
