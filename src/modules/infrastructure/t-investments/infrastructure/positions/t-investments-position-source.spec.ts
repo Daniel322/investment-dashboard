@@ -2,7 +2,6 @@ import { IContext } from '@common/context/context.interface';
 import { Result } from '@common/utils/result';
 import {
   ITInvestmentsService,
-  TInvestInstrumentPosition,
   TInvestmentsInstrument,
 } from '@infrastructure/t-investments/application/t-investments.service.interface';
 import { TInvestmentsPositionSource } from './t-investments-position-source';
