@@ -245,6 +245,143 @@ describe('UpdatePortfolioCommandHandler', () => {
     );
   });
 
+  describe('binding and flags', () => {
+    it('binds a tintvest account and saves the flags', async () => {
+      const command = new UpdatePortfolioCommand(
+        'portfolio-1',
+        undefined,
+        undefined,
+        'tinvest',
+        'account-1',
+        false,
+        true,
+      );
+
+      const result = await handler.handle(context, command);
+
+      expect(lockTree).toHaveBeenCalledWith(context);
+      expect(save).toHaveBeenCalledWith(
+        context,
+        expect.objectContaining({
+          position_source: 'tinvest',
+          account_id: 'account-1',
+          auto_add: false,
+          auto_delete: true,
+        }),
+      );
+      expect(result.isSuccess()).toBe(true);
+    });
+
+    it('binds bybit without an account id', async () => {
+      const result = await handler.handle(
+        context,
+        new UpdatePortfolioCommand(
+          'portfolio-1',
+          undefined,
+          undefined,
+          'bybit',
+          undefined,
+        ),
+      );
+
+      expect(save).toHaveBeenCalledWith(
+        context,
+        expect.objectContaining({
+          position_source: 'bybit',
+          account_id: null,
+        }),
+      );
+      expect(result.isSuccess()).toBe(true);
+    });
+
+    it('unbinds with a null source and clears the account', async () => {
+      const result = await handler.handle(
+        context,
+        new UpdatePortfolioCommand(
+          'portfolio-1',
+          undefined,
+          undefined,
+          null,
+          'account-1',
+        ),
+      );
+
+      expect(save).toHaveBeenCalledWith(
+        context,
+        expect.objectContaining({
+          position_source: null,
+          account_id: null,
+        }),
+      );
+      expect(result.isSuccess()).toBe(true);
+    });
+
+    it('updates flags alone without touching the binding', async () => {
+      save.mockClear();
+
+      const result = await handler.handle(
+        context,
+        new UpdatePortfolioCommand(
+          'portfolio-1',
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          false,
+        ),
+      );
+
+      expect(save).toHaveBeenCalledWith(
+        context,
+        expect.objectContaining({
+          position_source: null,
+          auto_add: false,
+        }),
+      );
+      expect(result.isSuccess()).toBe(true);
+    });
+
+    it('fails when tintvest is bound without an account', async () => {
+      const result = await handler.handle(
+        context,
+        new UpdatePortfolioCommand(
+          'portfolio-1',
+          undefined,
+          undefined,
+          'tinvest',
+          null,
+        ),
+      );
+
+      expect(lockTree).not.toHaveBeenCalled();
+      expect(save).not.toHaveBeenCalled();
+      expect(result.isExceptional()).toBe(true);
+      expect(result.exception.message).toBe(
+        'Account id is required for the tintvest position source',
+      );
+    });
+
+    it('fails when an account id is passed without a source', async () => {
+      const result = await handler.handle(
+        context,
+        new UpdatePortfolioCommand(
+          'portfolio-1',
+          undefined,
+          undefined,
+          undefined,
+          'account-1',
+        ),
+      );
+
+      expect(lockTree).not.toHaveBeenCalled();
+      expect(save).not.toHaveBeenCalled();
+      expect(result.isExceptional()).toBe(true);
+      expect(result.exception.message).toBe(
+        'Account id requires a position source',
+      );
+    });
+  });
+
   it('refuses an empty name before the transaction', async () => {
     const result = await handler.handle(
       context,

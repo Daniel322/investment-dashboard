@@ -159,14 +159,39 @@ export class PortfolioController {
     @Body() body: UpdatePortfolioDto,
     @Headers('x-request-id') requestId?: string,
   ): Promise<PortfolioResponse> {
-    if (body.name === undefined && body.parentId === undefined) {
+    if (
+      body.name === undefined &&
+      body.parentId === undefined &&
+      body.positionSource === undefined &&
+      body.accountId === undefined &&
+      body.autoAdd === undefined &&
+      body.autoDelete === undefined
+    ) {
       throw new BadRequestException(
         'Nothing to update: pass a name or a parent',
       );
     }
 
+    if (body.accountId && body.positionSource === undefined) {
+      throw new BadRequestException('Account id requires a position source');
+    }
+
+    if (body.positionSource === 'tinvest' && !body.accountId) {
+      throw new BadRequestException(
+        'Account id is required for the tintvest position source',
+      );
+    }
+
     const context = new Context(requestId ?? randomUUID());
-    const command = new UpdatePortfolioCommand(id, body.name, body.parentId);
+    const command = new UpdatePortfolioCommand(
+      id,
+      body.name,
+      body.parentId,
+      body.positionSource,
+      body.accountId,
+      body.autoAdd,
+      body.autoDelete,
+    );
 
     const result = await this.updatePortfolioHandler.handle(context, command);
     if (result.isExceptional()) {

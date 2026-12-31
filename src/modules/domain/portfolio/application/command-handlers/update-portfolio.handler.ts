@@ -35,9 +35,34 @@ export class UpdatePortfolioCommandHandler implements CommandHandler<
         return Result.fail(new AppError('Portfolio name cannot be empty'));
       }
 
-      if (command.name === undefined && command.parentId === undefined) {
+      const nothingPassed =
+        command.name === undefined &&
+        command.parentId === undefined &&
+        command.positionFieldsAbsent;
+      if (nothingPassed) {
         return Result.fail(
           new AppError('Nothing to update: pass a name or a parent'),
+        );
+      }
+
+      if (
+        command.accountId !== undefined &&
+        command.accountId !== null &&
+        command.positionSource === undefined
+      ) {
+        return Result.fail(
+          new AppError('Account id requires a position source'),
+        );
+      }
+
+      if (
+        command.positionSource === 'tinvest' &&
+        (command.accountId === undefined || command.accountId === null)
+      ) {
+        return Result.fail(
+          new AppError(
+            'Account id is required for the tintvest position source',
+          ),
         );
       }
 
@@ -88,8 +113,21 @@ export class UpdatePortfolioCommandHandler implements CommandHandler<
       changed = true;
     }
 
+    if (command.positionSource !== undefined) {
+      portfolio.bindPosition(command.positionSource, command.accountId ?? null);
+      changed = true;
+    }
+    if (command.autoAdd !== undefined) {
+      portfolio.autoAdd = command.autoAdd;
+      changed = true;
+    }
+    if (command.autoDelete !== undefined) {
+      portfolio.autoDelete = command.autoDelete;
+      changed = true;
+    }
+
     if (!changed) {
-      // Имя и родитель не изменились: возвращаем запись без записи в базу.
+      // Имя, родитель и привязка не изменились: возвращаем запись без записи в базу.
       return Result.success(portfolio.toRecord());
     }
 

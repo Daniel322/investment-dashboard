@@ -312,6 +312,71 @@ describe('PortfolioController over HTTP', () => {
     });
   });
 
+  describe('binding and flags over HTTP', () => {
+    it('binds tintvest with an account and responds with all four fields', async () => {
+      updatePortfolio.mockResolvedValue(
+        Result.success(
+          createRecord({
+            position_source: 'tinvest',
+            account_id: 'account-1',
+            auto_add: false,
+            auto_delete: true,
+          }),
+        ),
+      );
+
+      await request(app.getHttpServer())
+        .patch(`/api/v1/portfolios/${PORTFOLIO_ID}`)
+        .send({
+          positionSource: 'tinvest',
+          accountId: 'account-1',
+          autoAdd: false,
+          autoDelete: true,
+        })
+        .expect(200)
+        .expect({
+          ...createResponse(),
+          position_source: 'tinvest',
+          account_id: 'account-1',
+          auto_add: false,
+          auto_delete: true,
+        });
+
+      expect(updatePortfolio.mock.calls[0]?.[1]).toEqual(
+        expect.objectContaining({
+          positionSource: 'tinvest',
+          accountId: 'account-1',
+          autoAdd: false,
+          autoDelete: true,
+        }),
+      );
+    });
+
+    it('unbinds with a null source', async () => {
+      await request(app.getHttpServer())
+        .patch(`/api/v1/portfolios/${PORTFOLIO_ID}`)
+        .send({ positionSource: null })
+        .expect(200);
+
+      expect(updatePortfolio.mock.calls[0]?.[1].positionSource).toBeNull();
+    });
+
+    it.each([
+      ['an account without a source', { accountId: 'account-1' }],
+      ['tinvest without an account', { positionSource: 'tinvest' }],
+      ['an unknown source', { positionSource: 'binance' }],
+      ['a string autoAdd', { autoAdd: 'yes' }],
+      ['a string autoDelete', { autoDelete: 'no' }],
+    ])('rejects %s with 400', async (_case, body) => {
+      await request(app.getHttpServer())
+        .patch(`/api/v1/portfolios/${PORTFOLIO_ID}`)
+        .send(body)
+        .expect(400);
+
+      expect(updatePortfolio).not.toHaveBeenCalled();
+    });
+  });
+
   describe('DELETE /api/v1/portfolios/:id', () => {
     it('deletes the leaf portfolio and responds with 204', async () => {
       await request(app.getHttpServer())
@@ -352,18 +417,29 @@ function createResponse(): Record<string, unknown> {
     id: PORTFOLIO_ID,
     name: 'Broker',
     parent_id: null,
+    position_source: null,
+    account_id: null,
+    auto_add: true,
+    auto_delete: false,
     created_at: '2024-06-01T00:00:00.000Z',
     updated_at: '2024-06-01T00:00:00.000Z',
   };
 }
 
-function createRecord(): PortfolioRecord {
+function createRecord(
+  overrides: Partial<PortfolioRecord> = {},
+): PortfolioRecord {
   return {
     id: PORTFOLIO_ID,
     name: 'Broker',
     parent_id: null,
+    position_source: null,
+    account_id: null,
+    auto_add: true,
+    auto_delete: false,
     created_at: new Date('2024-06-01T00:00:00.000Z'),
     updated_at: new Date('2024-06-01T00:00:00.000Z'),
+    ...overrides,
   };
 }
 

@@ -73,13 +73,13 @@ export class Portfolio {
     this._updatedAt = new Date();
   }
 
-  /** Привязывает баланс к счёту приложения и отмечает время изменения. */
+  /** Привязывает баланс к счёту приложения (null — отвязать) и отмечает изменение. */
   public bindPosition(
-    source: PortfolioPositionSource,
+    source: PortfolioPositionSource | null,
     accountId: string | null,
   ): void {
     this.positionSource = source;
-    this.accountId = accountId;
+    this.accountId = source === null ? null : accountId;
     this._updatedAt = new Date();
   }
 
