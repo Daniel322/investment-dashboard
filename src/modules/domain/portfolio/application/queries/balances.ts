@@ -118,7 +118,9 @@ export function buildBalances(
     }
 
     const parent =
-      portfolio.parent_id === null ? undefined : nodesById.get(portfolio.parent_id);
+      portfolio.parent_id === null
+        ? undefined
+        : nodesById.get(portfolio.parent_id);
     if (parent === undefined) {
       continue;
     }

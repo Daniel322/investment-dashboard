@@ -19,6 +19,8 @@ import { GetPortfolioTreeQueryHandler } from '@domain/portfolio/application/quer
 import { IGetPortfolioTreeQueryHandler } from '@domain/portfolio/application/query-handlers/get-portfolio-tree.handler.provider';
 import { ListPortfoliosQueryHandler } from '@domain/portfolio/application/query-handlers/list-portfolios.handler';
 import { IListPortfoliosQueryHandler } from '@domain/portfolio/application/query-handlers/list-portfolios.handler.provider';
+import { GetBalancesQueryHandler } from '@domain/portfolio/application/query-handlers/get-balances.handler';
+import { IGetBalancesQueryHandler } from '@domain/portfolio/application/query-handlers/get-balances.handler.provider';
 import { PortfolioController } from './portfolio.controller';
 
 const PORTFOLIO_ID = '01890a5d-ac96-774b-bcce-b302099a8057';
@@ -40,6 +42,7 @@ describe('PortfolioController over HTTP', () => {
   let getPortfolioTree: jest.MockedFunction<
     GetPortfolioTreeQueryHandler['handle']
   >;
+  let getBalances: jest.MockedFunction<GetBalancesQueryHandler['handle']>;
   let app: INestApplication<Server>;
 
   beforeEach(async () => {
@@ -59,6 +62,14 @@ describe('PortfolioController over HTTP', () => {
     getPortfolioTree = jest
       .fn()
       .mockResolvedValue(Result.success([treeNode(createRecord())]));
+    getBalances = jest.fn().mockResolvedValue(
+      Result.success({
+        currency: 'usd',
+        total: '5',
+        unpriced_items: [],
+        nodes: [treeNode(createRecord())],
+      }),
+    );
     jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     const moduleRef = await Test.createTestingModule({
       controllers: [PortfolioController],
@@ -91,6 +102,10 @@ describe('PortfolioController over HTTP', () => {
         {
           provide: IGetPortfolioTreeQueryHandler,
           useValue: { handle: getPortfolioTree },
+        },
+        {
+          provide: IGetBalancesQueryHandler,
+          useValue: { handle: getBalances },
         },
       ],
     }).compile();
@@ -262,6 +277,38 @@ describe('PortfolioController over HTTP', () => {
         .expect(400);
 
       expect(updatePortfolio).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('GET /api/v1/portfolios/balances', () => {
+    it('responds with the balances view', async () => {
+      await request(app.getHttpServer())
+        .get('/api/v1/portfolios/balances')
+        .expect(200)
+        .expect({
+          currency: 'usd',
+          total: '5',
+          unpriced_items: [],
+          nodes: [{ ...createResponse(), children: [] }],
+        });
+
+      expect(getBalances).toHaveBeenCalledTimes(1);
+    });
+
+    it('responds with 500 when the calculation fails', async () => {
+      getBalances.mockResolvedValue(Result.fail(new Error('select failed')));
+
+      await request(app.getHttpServer())
+        .get('/api/v1/portfolios/balances')
+        .expect(500);
+    });
+
+    it('does not fall into portfolios/:id', async () => {
+      await request(app.getHttpServer())
+        .get('/api/v1/portfolios/balances')
+        .expect(200);
+
+      expect(getPortfolio).not.toHaveBeenCalled();
     });
   });
 

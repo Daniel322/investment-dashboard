@@ -64,7 +64,11 @@ describe('buildBalances', () => {
       quantity: '5',
     });
 
-    const view = buildBalances([PORTFOLIO], [ITEM, zeroItem], [ASSET, zeroAsset]);
+    const view = buildBalances(
+      [PORTFOLIO],
+      [ITEM, zeroItem],
+      [ASSET, zeroAsset],
+    );
 
     expect(view.value?.total).toBe('2');
     expect(view.value?.nodes[0]?.total).toBe('2');
@@ -162,11 +166,7 @@ describe('buildBalances', () => {
       quantity: '5',
     });
 
-    const view = buildBalances(
-      [PORTFOLIO],
-      [zeroItem],
-      [zeroAsset],
-    );
+    const view = buildBalances([PORTFOLIO], [zeroItem], [zeroAsset]);
 
     expect(view.value?.nodes[0]?.prices_updated_at).toBeNull();
   });

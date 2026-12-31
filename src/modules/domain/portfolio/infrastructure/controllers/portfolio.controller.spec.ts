@@ -19,6 +19,8 @@ import { GetPortfolioTreeQuery } from '@domain/portfolio/application/queries/get
 import { ListPortfoliosQuery } from '@domain/portfolio/application/queries/list-portfolios.query';
 import { GetPortfolioQueryHandler } from '@domain/portfolio/application/query-handlers/get-portfolio.handler';
 import { GetPortfolioTreeQueryHandler } from '@domain/portfolio/application/query-handlers/get-portfolio-tree.handler';
+import { GetBalancesQueryHandler } from '@domain/portfolio/application/query-handlers/get-balances.handler';
+import { GetBalancesQuery } from '@domain/portfolio/application/queries/get-balances.query';
 import { ListPortfoliosQueryHandler } from '@domain/portfolio/application/query-handlers/list-portfolios.handler';
 import { PortfolioController } from './portfolio.controller';
 import { CreatePortfolioDto } from '@domain/portfolio/infrastructure/controllers/dto/create-portfolio.dto';
@@ -39,6 +41,7 @@ describe('PortfolioController', () => {
   let getPortfolioTree: jest.MockedFunction<
     GetPortfolioTreeQueryHandler['handle']
   >;
+  let getBalances: jest.MockedFunction<GetBalancesQueryHandler['handle']>;
   let controller: PortfolioController;
 
   beforeEach(() => {
@@ -56,6 +59,14 @@ describe('PortfolioController', () => {
       .fn()
       .mockResolvedValue(Result.success([createRecord()]));
     getPortfolioTree = jest.fn().mockResolvedValue(Result.success([]));
+    getBalances = jest.fn().mockResolvedValue(
+      Result.success({
+        currency: 'usd',
+        total: '5',
+        unpriced_items: [],
+        nodes: [],
+      }),
+    );
     controller = new PortfolioController(
       handlerStub<CreatePortfolioCommandHandler>(createPortfolio),
       handlerStub<UpdatePortfolioCommandHandler>(updatePortfolio),
@@ -63,6 +74,7 @@ describe('PortfolioController', () => {
       handlerStub<GetPortfolioQueryHandler>(getPortfolio),
       handlerStub<ListPortfoliosQueryHandler>(listPortfolios),
       handlerStub<GetPortfolioTreeQueryHandler>(getPortfolioTree),
+      handlerStub<GetBalancesQueryHandler>(getBalances),
     );
   });
 
@@ -171,6 +183,44 @@ describe('PortfolioController', () => {
         new GetPortfolioTreeQuery(),
       );
       expect(response).toEqual([]);
+    });
+  });
+
+  describe('balances', () => {
+    it('returns the balances view from the handler', async () => {
+      const view = {
+        currency: 'usd',
+        total: '5',
+        unpriced_items: [],
+        nodes: [],
+      };
+
+      getBalances = jest.fn().mockResolvedValue(Result.success(view));
+      controller = new PortfolioController(
+        handlerStub<CreatePortfolioCommandHandler>(createPortfolio),
+        handlerStub<UpdatePortfolioCommandHandler>(updatePortfolio),
+        handlerStub<DeletePortfolioCommandHandler>(deletePortfolio),
+        handlerStub<GetPortfolioQueryHandler>(getPortfolio),
+        handlerStub<ListPortfoliosQueryHandler>(listPortfolios),
+        handlerStub<GetPortfolioTreeQueryHandler>(getPortfolioTree),
+        handlerStub<GetBalancesQueryHandler>(getBalances),
+      );
+
+      const response = await controller.balances('request-1');
+
+      expect(getBalances).toHaveBeenCalledWith(
+        expect.objectContaining({ requestId: 'request-1' }),
+        new GetBalancesQuery(),
+      );
+      expect(response).toEqual(view);
+    });
+
+    it('responds with 500 when the handler fails', async () => {
+      getBalances.mockResolvedValue(Result.fail(new Error('select failed')));
+
+      await expect(controller.balances('request-1')).rejects.toThrow(
+        new InternalServerErrorException('select failed'),
+      );
     });
   });
 

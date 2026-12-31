@@ -20,9 +20,13 @@ describe('GetBalancesQueryHandler', () => {
   let handler: GetBalancesQueryHandler;
 
   beforeEach(() => {
-    portfolioList = jest.fn().mockResolvedValue(Result.success([createPortfolio()]));
+    portfolioList = jest
+      .fn()
+      .mockResolvedValue(Result.success([createPortfolio()]));
     itemList = jest.fn().mockResolvedValue(Result.success([createItem()]));
-    assetFindByIds = jest.fn().mockResolvedValue(Result.success([createAsset()]));
+    assetFindByIds = jest
+      .fn()
+      .mockResolvedValue(Result.success([createAsset()]));
     handler = new GetBalancesQueryHandler(
       portfolioFake({ list: portfolioList }),
       itemFake({ list: itemList }),
@@ -92,9 +96,7 @@ describe('GetBalancesQueryHandler', () => {
     const result = await handler.handle(context, new GetBalancesQuery());
 
     expect(result.isExceptional()).toBe(true);
-    expect(result.exception).toEqual(
-      new AppError('Invalid quantity: abc'),
-    );
+    expect(result.exception).toEqual(new AppError('Invalid quantity: abc'));
   });
 });
 
@@ -109,7 +111,7 @@ function portfolioFake(
     findDescendantIds: jest.fn(),
     lockTree: jest.fn(),
     ...methods,
-  } as unknown as IPortfolioRepository;
+  };
 }
 
 function itemFake(
@@ -123,7 +125,7 @@ function itemFake(
     findByPortfolio: jest.fn(),
     deleteById: jest.fn(),
     ...methods,
-  } as unknown as IPortfolioItemRepository;
+  };
 }
 
 function assetFake(methods: Partial<IAssetRepository>): IAssetRepository {
@@ -137,7 +139,7 @@ function assetFake(methods: Partial<IAssetRepository>): IAssetRepository {
     list: jest.fn(),
     search: jest.fn(),
     ...methods,
-  } as unknown as IAssetRepository;
+  };
 }
 
 function createPortfolio(): PortfolioRecord {
