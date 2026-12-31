@@ -11,6 +11,7 @@ import { Context } from '@common/context/context';
 import { Price } from '@common/value-objects/price';
 import {
   BybitBalance,
+  BybitPosition,
   IBybitService,
 } from '@infrastructure/bybit/application/bybit.service.interface';
 
@@ -48,5 +49,19 @@ export class BybitController {
     }
 
     return result.value;
+  }
+
+  @Get('positions')
+  public async getPositions(
+    @Headers('x-request-id') requestId?: string,
+  ): Promise<{ positions: BybitPosition[] }> {
+    const context = new Context(requestId ?? randomUUID());
+
+    const result = await this.bybitService.getPositions(context);
+    if (result.isExceptional()) {
+      throw new InternalServerErrorException(result.exception.message);
+    }
+
+    return { positions: result.value };
   }
 }

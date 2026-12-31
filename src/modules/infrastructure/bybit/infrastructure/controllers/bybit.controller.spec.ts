@@ -75,6 +75,30 @@ describe('BybitController', () => {
       );
     });
   });
+  describe('getPositions', () => {
+    it('returns the coin quantities as decimal strings', async () => {
+      getPositions.mockResolvedValue(
+        Result.success([
+          { coin: 'BTC', quantity: '2.25' },
+          { coin: 'ETH', quantity: '2' },
+        ]),
+      );
+
+      const response = await controller.getPositions('request-1');
+
+      expect(getPositions).toHaveBeenCalledWith(expect.any(Context));
+      expect(getPositions.mock.calls[0]?.[0].requestId).toBe('request-1');
+      expect(JSON.stringify(response)).toContain('"quantity":"2.25"');
+    });
+
+    it('responds with 500 when the positions cannot be loaded', async () => {
+      getPositions.mockResolvedValue(Result.fail(new Error('Permission denied')));
+
+      await expect(controller.getPositions()).rejects.toThrow(
+        new InternalServerErrorException('Permission denied'),
+      );
+    });
+  });
 });
 
 function createBalance(): BybitBalance {
