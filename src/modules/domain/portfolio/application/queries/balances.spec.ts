@@ -1,4 +1,3 @@
-import Decimal from 'decimal.js';
 import { AssetRecord } from '@domain/asset/domain/asset.record';
 import { EAssetType } from '@domain/asset/domain/e-asset-type';
 import { PortfolioItemRecord } from '@domain/portfolio/domain/portfolio-item.record';
