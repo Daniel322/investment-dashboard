@@ -28,7 +28,9 @@ describe('TInvestmentsService', () => {
     TInvestRestApi['marketDataServiceGetClosePrices']
   >;
   let getBond: jest.MockedFunction<TInvestRestApi['instrumentsServiceBondBy']>;
-  let getAccounts: jest.MockedFunction<TInvestRestApi['usersServiceGetAccounts']>;
+  let getAccounts: jest.MockedFunction<
+    TInvestRestApi['usersServiceGetAccounts']
+  >;
   let getPortfolioRequest: jest.MockedFunction<
     TInvestRestApi['operationsServiceGetPortfolio']
   >;
@@ -329,7 +331,12 @@ describe('TInvestmentsService', () => {
     it('reads the accounts with id, name and type', async () => {
       getAccounts.mockResolvedValue({
         accounts: [
-          { id: 'acc-1', name: 'Основной', type: 'TINKOFF', openedDate: '2024' },
+          {
+            id: 'acc-1',
+            name: 'Основной',
+            type: 'TINKOFF',
+            openedDate: '2024',
+          },
           { id: 'acc-2' },
         ],
       });
