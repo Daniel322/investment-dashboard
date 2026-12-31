@@ -15,6 +15,25 @@ export type TInvestInstrumentType =
   | 'INSTRUMENT_TYPE_OPTION'
   | 'INSTRUMENT_TYPE_CLEARING_CERTIFICATE';
 
+/** Счёт приложения: идентификатор, название и тип. */
+export type TInvestAccount = {
+  id: string;
+  name: string;
+  type: string;
+};
+
+/** Позиция инструмента в портфеле счёта: FIGI и количество десятичной строкой. */
+export type TInvestInstrumentPosition = {
+  figi: string;
+  quantity: string;
+};
+
+/** Денежная позиция счёта: код валюты и доступная плюс заблокированная сумма. */
+export type TInvestMoneyPosition = {
+  currency: string;
+  quantity: string;
+};
+
 /** Инструмент из результатов поиска: без валюты и биржи. */
 export type TInvestmentsInstrumentShort = {
   figi: string;
@@ -55,6 +74,18 @@ export type TInvestmentsPrice = {
 };
 
 export type ITInvestmentsService = {
+  /** Счета приложения: идентификатор, название и тип. */
+  getAccounts(context: IContext): Promise<Result<TInvestAccount[], Error>>;
+  /** Позиции инструментов портфеля счёта по идентификатору счёта. */
+  getPortfolio(
+    context: IContext,
+    accountId: string,
+  ): Promise<Result<TInvestInstrumentPosition[], Error>>;
+  /** Денежные позиции счёта: доступные плюс заблокированные. */
+  getMoneyPositions(
+    context: IContext,
+    accountId: string,
+  ): Promise<Result<TInvestMoneyPosition[], Error>>;
   /** Ищет инструменты по строке: тикеру, названию, ISIN или FIGI. */
   findInstruments(
     context: IContext,
