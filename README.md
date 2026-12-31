@@ -1,98 +1,96 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Investment dashboard
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+REST-сервис на NestJS 11: собирает цены инвестиционных активов из Bybit и
+Т-Инвестиций в PostgreSQL, хранит балансы (дерево портфелей с элементами),
+умеет подтягивать позиции из брокеров и отдаёт историю цен для графика.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+Маршруты: `api/v1/assets`, `api/v1/mod/<провайдер>` (отладочные), `api/v1/portfolios`,
+`/health`. Назначение модулей — комментарии в коде (по-русски) и `AGENTS.md`.
 
-## Description
+## Настройки
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+Сервис читает переменные окружения (список и обязательность — zod-схема в
+`src/modules/infrastructure/config/config.ts`); пример — `.env.example`:
 
-## Project setup
+- `DB_URL` — адрес PostgreSQL;
+- `BYBIT_API_KEY`, `BYBIT_API_SECRET` — ключи Bybit (только на чтение);
+  `BYBIT_TESTNET` — песочница, по умолчанию `false`; `BYBIT_TIMEOUT_MS` — таймаут, необязательно;
+- `TINVEST_TOKEN` — токен Т-Инвестиций; `TINVEST_SANDBOX` — песочница;
+  `TINVEST_TIMEOUT_MS` — таймаут, необязательно;
+- `PORT` — порт сервиса, по умолчанию 3000.
 
-```bash
-$ npm install
-```
+При старте сервис проверяет связь с PostgreSQL, Bybit и Т-Инвестициями
+и падает при неверных учётных данных. Кроны цен и синхронизации позиций
+начинают работать сразу.
 
-## Compile and run the project
+Требуется Node.js 24.5+ (российский корень сертификатов Т-Инвестиций);
+версия зафиксирована в `engines` и `.nvmrc`.
+
+## Локальный запуск
 
 ```bash
-# development
-$ npm run start
-
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
+cp .env.example .env      # и вписать DB_URL и ключи вместо POSTGRES_*/APP_PORT
+npm ci
+npm run migrate:up        # применить миграции
+npm run start:dev         # или npm run build && npm run start:prod
 ```
 
-## Run tests
+Проверка перед выпуском (тесты, типы, стиль — всё без записи в файлы):
 
 ```bash
-# unit tests
-$ npm run test
-
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
+npm run verify
 ```
 
-## Deployment
+## Запуск на сервере
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+Образы собираются на самом сервере, реестр не нужен. Нужен Docker с compose.
 
 ```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+cp .env.example .env      # заполнить POSTGRES_*, APP_PORT, BYBIT_*, TINVEST_*
+docker compose build
+docker compose run --rm migrate   # накатить миграции разовой командой
+docker compose up -d              # поднять базу и приложение
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+Приложение слушает порт только на `127.0.0.1` сервера (по умолчанию `APP_PORT=18080`):
+снаружи до него достучится только SSH-туннель до VPS, вход проверяет Caddy
+(пример блока — `docs/release/Caddyfile.example`, карточка «доработки vps для релиза»).
+Живость видна по `GET /health` — 200 и `{"status":"ok"}`; базу она не проверяет.
 
-## Resources
+Проверка изнутри сервера:
 
-Check out a few resources that may come in handy when working with NestJS:
+```bash
+curl http://127.0.0.1:$APP_PORT/health
+```
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+## Обновление
 
-## Support
+```bash
+git pull
+docker compose build
+docker compose run --rm migrate   # новые миграции, если есть
+docker compose up -d              # пересоздать контейнер приложения
+```
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+Миграции при старте сервиса не выполняются — только командой выше.
 
-## Stay in touch
+## Резервная копия и восстановление
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+Данные базы живут в Docker-томе `db-data`: `docker compose down -v` или
+удаление тома их стирают.
 
-## License
+```bash
+# Копия (со свежего снапшота)
+docker compose exec db pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB" > backup.sql
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+# Восстановление в пустую базу
+docker compose exec -T db psql -U "$POSTGRES_USER" "$POSTGRES_DB" < backup.sql
+```
+
+Пароль базы — без спецсимволов (например, hex), иначе он сломает адрес
+подключения, который компоуз собирает из `POSTGRES_*`.
+
+## Структура
+
+Модули и правила кода описаны в `AGENTS.md`; команды миграций — `npm run
+migrate:up` / `npm run migrate:down` (рукописный SQL в `migrations/`).

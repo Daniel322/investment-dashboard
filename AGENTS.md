@@ -6,17 +6,21 @@ NestJS 11 + TypeScript REST-сервис: собирает цены инвест
 ## Команды
 
 - Все команды запускать из корня репозитория: `.env` читается относительно текущей директории.
+- Проверка перед выпуском: `npm run verify` — тесты, типы, стиль, всё без записи в файлы.
 - Тесты: `npm test` (все, без базы и сети); один файл или тест — `npx jest src/modules/infrastructure/bybit/infrastructure/services/bybit.service.spec.ts -t getBalance`.
 - Проверка типов: `npx tsc --noEmit -p tsconfig.json` — отдельного скрипта нет; проверяются `src/` и `test/`.
 - Проверка стиля без записи: `npx eslint "{src,apps,libs,test}/**/*.ts"` и `npx prettier --check "src/**/*.ts" "test/**/*.ts"`. `npm run lint` (содержит `--fix`) и `npm run format` переписывают файлы.
 - Запуск: `npm run migrate:up`, затем `npm run start:dev` (или `npm run build` и `npm run start:prod`; nest CLI переписывает алиасы в относительные пути). При старте сервис проверяет связь с PostgreSQL, Bybit и Т-Инвестициями и падает при неверных учётных данных.
-- Переменные окружения: список и обязательность — zod-схема в `src/modules/infrastructure/config/config.ts`; файла-примера нет.
+- Релиз на сервере: `Dockerfile` (пять этапов; этап `migrate` — разовый образ наката, node-pg-migrate лежит в dev-зависимостях), `compose.yaml` (db — postgres:17 с томом и pg_isready, migrate — только по `docker compose run --rm migrate`, app — порт только на `127.0.0.1:$APP_PORT`, здоровье по `/health`, московское время в контейнерах), пример настроек — `.env.example`, пример блока Caddy — `docs/release/Caddyfile.example`. `npm run verify` перед сборкой; подробности и копия базы — в README.
+- Переменные окружения: список и обязательность — zod-схема в `src/modules/infrastructure/config/config.ts`; пример файла — `.env.example`, сам файл с ключами в репозиторий не попадает.
 - Миграции — рукописный SQL в `migrations/`: `npm run migrate:create -- <name>` создаёт файл с маркерами `-- Up Migration` и `-- Down Migration`, `npm run migrate:up` / `npm run migrate:down` применяют и откатывают. При старте миграции не выполняются.
 - `npm run test:e2e` не работает (остаток шаблона плюс ESM `@nestjs/config` в Jest): e2e-покрытия нет.
+- Ручка `GET /health` (модуль `infrastructure/health`) отдаёт 200 и `{"status":"ok"}` без входа: по ней компоуз видит, что сервис жив; базу она не проверяет.
+- Требование Node 24.5+ зафиксировано в `engines` в `package.json` и в `.nvmrc`.
 
 ## Структура
 
-- `src/modules/`: `domain` (asset, portfolio, event), `application` (scheduler, investment-providers, positions-sync), `infrastructure` (bybit, t-investments, database, config); общее — `src/common`. Между модулями — алиасы `@common/`, `@domain/`, `@application/`, `@infrastructure/`; новый алиас дублируется в `moduleNameMapper` jest в `package.json`.
+- `src/modules/`: `domain` (asset, portfolio, event), `application` (scheduler, investment-providers, positions-sync), `infrastructure` (bybit, t-investments, database, config, health); общее — `src/common`. Между модулями — алиасы `@common/`, `@domain/`, `@application/`, `@infrastructure/`; новый алиас дублируется в `moduleNameMapper` jest в `package.json`.
 - Внедрение зависимостей — по токену: `Symbol('I…')` и провайдер `{ provide, useExisting: Класс }` в файле `*.provider.ts` или `*.interface.ts`; модуль регистрирует класс и провайдер, экспортирует токен.
 - База — `pg` без ORM: SQL строками в репозиториях, соединение — глобальный токен `IDatabaseConnection`.
 - Обращение к чужому модулю — через обработчик `CommandHandler` / `QueryHandler` с `handle(context, …)`.
