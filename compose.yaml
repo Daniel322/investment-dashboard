@@ -1,0 +1,65 @@
+# Поднимает постоянные сервисы: базу и приложение. Миграции накатываются
+# разовой командой: docker compose run --rm migrate. При старте приложения
+# миграции не выполняются.
+#
+# Настройки читаются из .env рядом с этим файлом; пример — .env.example.
+# DB_URL компоуз собирает сам из POSTGRES_*, ключи брокеров лежат как есть.
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?set in .env}
+      TZ: Europe/Moscow
+    volumes:
+      # Данные живут в томе: docker compose down -v их стирает.
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  # Разовый образ наката миграций: node-pg-migrate лежит в dev-зависимостях,
+  # поэтому в рабочий образ он не попадает.
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: migrate
+    environment:
+      DB_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    environment:
+      DB_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      BYBIT_API_KEY: ${BYBIT_API_KEY:?set in .env}
+      BYBIT_API_SECRET: ${BYBIT_API_SECRET:?set in .env}
+      BYBIT_TESTNET: ${BYBIT_TESTNET:-false}
+      TINVEST_TOKEN: ${TINVEST_TOKEN:?set in .env}
+      TINVEST_SANDBOX: ${TINVEST_SANDBOX:-false}
+      TZ: Europe/Moscow
+    ports:
+      # Порт слушает только localhost сервера: снаружи — только SSH-туннель.
+      - "127.0.0.1:${APP_PORT:?set in .env}:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))\""]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+volumes:
+  db-data:
