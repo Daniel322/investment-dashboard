@@ -60,7 +60,7 @@ docker compose up -d              # поднять базу и приложен�
 Проверка изнутри сервера:
 
 ```bash
-curl http://127.0.0.1:$APP_PORT/health
+curl http://127.0.0.1:18080/health   # порт из APP_PORT вашего .env
 ```
 
 ## Обновление
@@ -80,11 +80,11 @@ docker compose up -d              # пересоздать контейнер п
 удаление тома их стирают.
 
 ```bash
-# Копия (со свежего снапшота)
-docker compose exec db pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB" > backup.sql
+# Копия: переменные читаются внутри контейнера, поэтому sh -c
+docker compose exec db sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' > backup.sql
 
 # Восстановление в пустую базу
-docker compose exec -T db psql -U "$POSTGRES_USER" "$POSTGRES_DB" < backup.sql
+docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" "$POSTGRES_DB"' < backup.sql
 ```
 
 Пароль базы — без спецсимволов (например, hex), иначе он сломает адрес

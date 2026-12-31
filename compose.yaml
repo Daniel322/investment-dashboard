@@ -1,6 +1,7 @@
 # Поднимает постоянные сервисы: базу и приложение. Миграции накатываются
 # разовой командой: docker compose run --rm migrate. При старте приложения
-# миграции не выполняются.
+# миграции не выполняются, и `docker compose up` migrate не запускает —
+# сервис спрятан в профиль tools.
 #
 # Настройки читаются из .env рядом с этим файлом; пример — .env.example.
 # DB_URL компоуз собирает сам из POSTGRES_*, ключи брокеров лежат как есть.
@@ -8,6 +9,8 @@
 services:
   db:
     image: postgres:17
+    # Переживает перезагрузку сервера сам; без тома данные не живут.
+    restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?set in .env}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
@@ -23,12 +26,14 @@ services:
       retries: 12
 
   # Разовый образ наката миграций: node-pg-migrate лежит в dev-зависимостях,
-  # поэтому в рабочий образ он не попадает.
+  # поэтому в рабочий образ он не попадает. Профиль tools исключает его из up.
   migrate:
     build:
       context: .
       dockerfile: Dockerfile
       target: migrate
+    profiles:
+      - tools
     environment:
       DB_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
     depends_on:
@@ -45,8 +50,10 @@ services:
       BYBIT_API_KEY: ${BYBIT_API_KEY:?set in .env}
       BYBIT_API_SECRET: ${BYBIT_API_SECRET:?set in .env}
       BYBIT_TESTNET: ${BYBIT_TESTNET:-false}
+      BYBIT_TIMEOUT_MS: ${BYBIT_TIMEOUT_MS:-10000}
       TINVEST_TOKEN: ${TINVEST_TOKEN:?set in .env}
       TINVEST_SANDBOX: ${TINVEST_SANDBOX:-false}
+      TINVEST_TIMEOUT_MS: ${TINVEST_TIMEOUT_MS:-10000}
       TZ: Europe/Moscow
     ports:
       # Порт слушает только localhost сервера: снаружи — только SSH-туннель.

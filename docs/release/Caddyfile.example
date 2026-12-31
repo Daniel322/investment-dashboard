@@ -12,7 +12,8 @@ dashboard.example.com {
 	# Вход: basic auth. Пароль генерируется командой caddy hash-password
 	# и кладётся в файл, который читает Caddy (не в репозиторий).
 	basic_auth {
-		user <hashed-password-file /etc/caddy/dashboard.password>
+		# Хеш читается из файла плейсхолдером {file.*}: сам файл — на VPS, не в репозитории.
+		user {file./etc/caddy/dashboard.password}
 	}
 
 	# Порт на стороне VPS, на котором слушает SSH-туннель
