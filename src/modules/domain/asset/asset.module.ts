@@ -8,6 +8,11 @@ import {
   createAssetCommandHandlerProvider,
   ICreateAssetCommandHandler,
 } from '@domain/asset/application/command-handlers/create-asset.handler.provider';
+import { SetAssetPriceCommandHandler } from '@domain/asset/application/command-handlers/set-asset-price.handler';
+import {
+  ISetAssetPriceCommandHandler,
+  setAssetPriceCommandHandlerProvider,
+} from '@domain/asset/application/command-handlers/set-asset-price.handler.provider';
 import { AssetPriceUpdatedEventHandler } from '@domain/asset/application/event-handlers/asset-price-updated.handler';
 import {
   assetPriceUpdatedEventHandlerProvider,
@@ -39,6 +44,8 @@ import { assetRepositoryProvider } from '@domain/asset/infrastructure/repositori
     assetRepositoryProvider,
     CreateAssetCommandHandler,
     createAssetCommandHandlerProvider,
+    SetAssetPriceCommandHandler,
+    setAssetPriceCommandHandlerProvider,
     AssetPriceUpdatedEventHandler,
     assetPriceUpdatedEventHandlerProvider,
     ListAssetsQueryHandler,
