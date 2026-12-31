@@ -42,7 +42,16 @@ export class PortfolioRepository implements IPortfolioRepository {
         ? await this.database.query<PortfolioRecord>(
             context,
             PORTFOLIO_UPDATE_QUERY,
-            this.values(record, ['id', 'name', 'parent_id', 'updated_at']),
+            this.values(record, [
+              'id',
+              'name',
+              'parent_id',
+              'position_source',
+              'account_id',
+              'auto_add',
+              'auto_delete',
+              'updated_at',
+            ]),
           )
         : await this.database.query<PortfolioRecord>(
             context,
@@ -51,6 +60,10 @@ export class PortfolioRepository implements IPortfolioRepository {
               'id',
               'name',
               'parent_id',
+              'position_source',
+              'account_id',
+              'auto_add',
+              'auto_delete',
               'created_at',
               'updated_at',
             ]),
@@ -95,6 +108,10 @@ export class PortfolioRepository implements IPortfolioRepository {
             id,
             name,
             parent_id,
+            position_source,
+            account_id,
+            auto_add,
+            auto_delete,
             created_at,
             updated_at
           FROM portfolios
@@ -109,6 +126,40 @@ export class PortfolioRepository implements IPortfolioRepository {
       return Result.success(result.value);
     } finally {
       context.endSection('portfolio.repository.list');
+    }
+  }
+
+  public async listBound(
+    context: IContext,
+  ): Promise<Result<PortfolioRecord[], Error>> {
+    context.startSection('portfolio.repository.list-bound');
+    try {
+      const result = await this.database.query<PortfolioRecord>(
+        context,
+        `
+          SELECT
+            id,
+            name,
+            parent_id,
+            position_source,
+            account_id,
+            auto_add,
+            auto_delete,
+            created_at,
+            updated_at
+          FROM portfolios
+          WHERE position_source IS NOT NULL
+          ORDER BY created_at ASC, id ASC
+        `,
+        [],
+      );
+      if (result.isExceptional()) {
+        return Result.fail(result.exception);
+      }
+
+      return Result.success(result.value);
+    } finally {
+      context.endSection('portfolio.repository.list-bound');
     }
   }
 
@@ -186,6 +237,10 @@ export class PortfolioRepository implements IPortfolioRepository {
             id,
             name,
             parent_id,
+            position_source,
+            account_id,
+            auto_add,
+            auto_delete,
             created_at,
             updated_at
           FROM portfolios

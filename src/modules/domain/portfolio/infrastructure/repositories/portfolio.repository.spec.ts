@@ -45,6 +45,10 @@ describe('PortfolioRepository', () => {
         record.id,
         record.name,
         record.parent_id,
+        record.position_source,
+        record.account_id,
+        record.auto_add,
+        record.auto_delete,
         record.created_at,
         record.updated_at,
       ]);
@@ -73,17 +77,55 @@ describe('PortfolioRepository', () => {
       expect(calledSql(query)).toContain('FOR UPDATE');
       expect(calledSql(query, 1)).toContain('UPDATE portfolios');
       expect(calledSql(query, 1)).toContain('parent_id = $3');
-      expect(calledSql(query, 1)).toContain('updated_at = $4');
+      expect(calledSql(query, 1)).toContain('updated_at = $8');
       expect(calledSql(query, 1)).not.toContain('created_at =');
       expect(returningColumns(calledSql(query, 1))).toEqual(portfolioColumns);
       expect(calledParams(query, 1)).toEqual([
         record.id,
         record.name,
         record.parent_id,
+        record.position_source,
+        record.account_id,
+        record.auto_add,
+        record.auto_delete,
         record.updated_at,
       ]);
       expect(result.isSuccess()).toBe(true);
       expect(result.value).toEqual(stored);
+    });
+
+    it('returns every bound portfolio', async () => {
+      const bound = createRecord({
+        id: 'portfolio-2',
+        position_source: 'bybit',
+      });
+      query.mockResolvedValue(Result.success([bound]));
+
+      const result = await repository.listBound(context);
+
+      expect(calledSql(query)).toContain('WHERE position_source IS NOT NULL');
+      expect(calledSql(query)).toContain('ORDER BY created_at ASC, id ASC');
+      expect(result.isSuccess()).toBe(true);
+      expect(result.value).toEqual([bound]);
+    });
+
+    it('returns an empty list when nothing is bound', async () => {
+      query.mockResolvedValue(Result.success([]));
+
+      const result = await repository.listBound(context);
+
+      expect(result.isSuccess()).toBe(true);
+      expect(result.value).toEqual([]);
+    });
+
+    it('returns the database error for the bound list', async () => {
+      const error = new Error('select failed');
+      query.mockResolvedValue(Result.fail(error));
+
+      const result = await repository.listBound(context);
+
+      expect(result.isExceptional()).toBe(true);
+      expect(result.exception).toBe(error);
     });
 
     it('returns the database error when the row cannot be locked', async () => {
@@ -283,6 +325,10 @@ const portfolioColumns = [
   'id',
   'name',
   'parent_id',
+  'position_source',
+  'account_id',
+  'auto_add',
+  'auto_delete',
   'created_at',
   'updated_at',
 ];
@@ -329,6 +375,10 @@ function createRecord(
     id: 'portfolio-1',
     name: 'Broker',
     parent_id: null,
+    position_source: null,
+    account_id: null,
+    auto_add: true,
+    auto_delete: false,
     created_at: at(1),
     updated_at: at(2),
     ...overrides,

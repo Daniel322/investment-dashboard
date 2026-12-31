@@ -3,14 +3,22 @@ export const PORTFOLIO_INSERT_QUERY = `
               id,
               name,
               parent_id,
+              position_source,
+              account_id,
+              auto_add,
+              auto_delete,
               created_at,
               updated_at
             )
-            VALUES ($1, $2, $3, $4, $5)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
             RETURNING
               id,
               name,
               parent_id,
+              position_source,
+              account_id,
+              auto_add,
+              auto_delete,
               created_at,
               updated_at
           `;
@@ -20,12 +28,20 @@ export const PORTFOLIO_UPDATE_QUERY = `
             SET
               name = $2,
               parent_id = $3,
-              updated_at = $4
+              position_source = $4,
+              account_id = $5,
+              auto_add = $6,
+              auto_delete = $7,
+              updated_at = $8
             WHERE id = $1
             RETURNING
               id,
               name,
               parent_id,
+              position_source,
+              account_id,
+              auto_add,
+              auto_delete,
               created_at,
               updated_at
           `;
@@ -37,6 +53,10 @@ export const PORTFOLIO_DELETE_QUERY = `
               id,
               name,
               parent_id,
+              position_source,
+              account_id,
+              auto_add,
+              auto_delete,
               created_at,
               updated_at
           `;

@@ -15,6 +15,8 @@ export type IPortfolioRepository = {
   ): Promise<Result<PortfolioRecord | undefined, Error>>;
   /** Все балансы в порядке создания: корни раньше дочерних. */
   list(context: IContext): Promise<Result<PortfolioRecord[], Error>>;
+  /** Балансы, привязанные к счетам приложений, в порядке создания. */
+  listBound(context: IContext): Promise<Result<PortfolioRecord[], Error>>;
   /** Удаляет баланс и возвращает его; undefined, если строки не было. */
   deleteById(
     context: IContext,
