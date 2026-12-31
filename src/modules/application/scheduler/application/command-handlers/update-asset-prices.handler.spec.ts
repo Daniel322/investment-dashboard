@@ -94,7 +94,7 @@ describe('UpdateAssetPricesCommandHandler', () => {
         event: 'asset.price-updated',
         type: 'asset',
         payload_id: 'asset-1',
-        data: { id: 'asset-1', price: 9754321 },
+        data: { id: 'asset-1', price: 9754321, source: 'adapter' },
         created_at: now,
       },
       {
@@ -102,7 +102,7 @@ describe('UpdateAssetPricesCommandHandler', () => {
         event: 'asset.price-updated',
         type: 'asset',
         payload_id: 'asset-2',
-        data: { id: 'asset-2', price: 250000 },
+        data: { id: 'asset-2', price: 250000, source: 'adapter' },
         created_at: now,
       },
     ]);

@@ -93,7 +93,11 @@ describe('AssetPriceUpdatedListener', () => {
 });
 
 function createEvent(): AssetPriceUpdatedEvent {
-  return new AssetPriceUpdatedEvent('asset-1', Price.fromMinor(97543));
+  return new AssetPriceUpdatedEvent(
+    'asset-1',
+    Price.fromMinor(97543),
+    'adapter',
+  );
 }
 
 function createAsset(): AssetRecord {
