@@ -11,12 +11,14 @@ import {
 describe('BybitController', () => {
   let getPrice: jest.MockedFunction<IBybitService['getPrice']>;
   let getBalance: jest.MockedFunction<IBybitService['getBalance']>;
+  let getPositions: jest.MockedFunction<IBybitService['getPositions']>;
   let controller: BybitController;
 
   beforeEach(() => {
     getPrice = jest.fn();
     getBalance = jest.fn();
-    controller = new BybitController({ getPrice, getBalance });
+    getPositions = jest.fn();
+    controller = new BybitController({ getPrice, getBalance, getPositions });
   });
 
   describe('getPrice', () => {

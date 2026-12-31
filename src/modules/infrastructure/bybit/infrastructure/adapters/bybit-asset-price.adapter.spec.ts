@@ -23,7 +23,11 @@ describe('BybitAssetPriceAdapter', () => {
     getPrice = jest
       .fn()
       .mockResolvedValue(Result.success(Price.fromMinor(9754321)));
-    adapter = new BybitAssetPriceAdapter({ getPrice, getBalance: jest.fn() });
+    adapter = new BybitAssetPriceAdapter({
+      getPrice,
+      getBalance: jest.fn(),
+      getPositions: jest.fn(),
+    });
   });
 
   afterEach(() => {

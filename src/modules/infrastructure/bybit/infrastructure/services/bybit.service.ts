@@ -1,5 +1,6 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import Decimal from 'decimal.js';
 import { AssetOverviewAccountItemV5, RestClientV5 } from 'bybit-api';
 import { IContext } from '@common/context/context.interface';
 import { Price } from '@common/value-objects/price';
@@ -8,6 +9,7 @@ import { BybitError } from './bybit.error';
 import {
   BybitAccountBalance,
   BybitBalance,
+  BybitPosition,
   IBybitService,
 } from '@infrastructure/bybit/application/bybit.service.interface';
 
@@ -15,6 +17,13 @@ const BALANCE_CURRENCY = 'USD';
 const HTTP_OK = 200;
 /** Коды Bybit из тела ответа, при которых сбой обычно проходит сам. */
 const RETRIABLE_CODES = new Set([10000, 10006, 10016]);
+/** Счета, количества монет которых входят в позиции и в USD-итог. */
+const ACCOUNT_TYPES = [
+  'FundingAccount',
+  'UnifiedTradingAccount',
+  'Earn',
+  'CopyTrading',
+];
 
 /**
  * Форма, в которой bybit-api бросает сбойный HTTP-ответ: не Error, а простой объект.
@@ -154,6 +163,61 @@ export class BybitService implements OnModuleInit, IBybitService {
     }
   }
 
+  /** Количества монет по тем же четырём счетам, что и в USD-итоге. */
+  public async getPositions(
+    context: IContext,
+  ): Promise<Result<BybitPosition[], Error>> {
+    context.startSection('bybit.service.get-positions');
+    try {
+      const response = await this.client.getAssetOverview({
+        valuationCurrency: BALANCE_CURRENCY,
+      });
+      if (response.retCode !== 0) {
+        return Result.fail(
+          new BybitError(
+            `Failed to get positions from Bybit: ${response.retMsg} (${response.retCode})`,
+            {
+              status: HTTP_OK,
+              code: response.retCode,
+              retriable: RETRIABLE_CODES.has(response.retCode),
+            },
+          ),
+        );
+      }
+
+      const quantities = new Map<string, Decimal>();
+      for (const account of response.result.list) {
+        if (!ACCOUNT_TYPES.includes(account.accountType)) {
+          continue;
+        }
+
+        const details = [
+          ...(account.coinDetail ?? []),
+          ...(account.categories ?? []).flatMap(
+            (category) => category.coinDetail,
+          ),
+        ];
+        for (const detail of details) {
+          const amount = this.toDecimal(detail.equity);
+          quantities.set(
+            detail.coin,
+            (quantities.get(detail.coin) ?? new Decimal(0)).plus(amount),
+          );
+        }
+      }
+
+      return Result.success(
+        [...quantities]
+          .map(([coin, quantity]) => ({ coin, quantity: quantity.toFixed() }))
+          .sort((left, right) => left.coin.localeCompare(right.coin)),
+      );
+    } catch (error) {
+      return Result.fail(this.toError('positions', error));
+    } finally {
+      context.endSection('bybit.service.get-positions');
+    }
+  }
+
   private accountBalance(
     accounts: AssetOverviewAccountItemV5[],
     accountType: string,
@@ -180,6 +244,16 @@ export class BybitService implements OnModuleInit, IBybitService {
       equity: this.toPrice(account.totalEquity),
       coins: [...coins].map(([coin, equity]) => ({ coin, equity })),
     };
+  }
+
+  /** Приводит строку ответа к десятичному числу; нечисловое — 0. */
+  private toDecimal(value: string): Decimal {
+    try {
+      const decimal = new Decimal(value);
+      return decimal.isFinite() ? decimal : new Decimal(0);
+    } catch {
+      return new Decimal(0);
+    }
   }
 
   private toPrice(value: string): Price {
