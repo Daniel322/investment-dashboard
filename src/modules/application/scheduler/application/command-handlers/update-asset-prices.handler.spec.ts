@@ -64,6 +64,7 @@ describe('UpdateAssetPricesCommandHandler', () => {
       {
         save: jest.fn(),
         findById: jest.fn(),
+        findByIds: jest.fn(),
         findBySlug: jest.fn(),
         findByName: jest.fn(),
         findByType,

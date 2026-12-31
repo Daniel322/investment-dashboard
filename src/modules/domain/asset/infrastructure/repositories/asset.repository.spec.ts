@@ -353,6 +353,42 @@ describe('AssetRepository', () => {
     });
   });
 
+  describe('findByIds', () => {
+    it('returns the assets by the given ids', async () => {
+      const records = [createRecord(), createRecord({ id: 'asset-2' })];
+      query.mockResolvedValue(Result.success(records));
+
+      const result = await repository.findByIds(context, [
+        'asset-1',
+        'asset-2',
+      ]);
+
+      expect(calledSql(query)).toContain('WHERE id = ANY($1)');
+      expect(calledSql(query)).not.toContain('FOR UPDATE');
+      expect(calledParams(query)).toEqual([['asset-1', 'asset-2']]);
+      expect(result.isSuccess()).toBe(true);
+      expect(result.value).toEqual(records);
+    });
+
+    it('does not touch the database for an empty list', async () => {
+      const result = await repository.findByIds(context, []);
+
+      expect(query).not.toHaveBeenCalled();
+      expect(result.isSuccess()).toBe(true);
+      expect(result.value).toEqual([]);
+    });
+
+    it('returns the database error', async () => {
+      const error = new Error('select failed');
+      query.mockResolvedValue(Result.fail(error));
+
+      const result = await repository.findByIds(context, ['asset-1']);
+
+      expect(result.isExceptional()).toBe(true);
+      expect(result.exception).toBe(error);
+    });
+  });
+
   describe('search', () => {
     const page = {
       limit: 10,

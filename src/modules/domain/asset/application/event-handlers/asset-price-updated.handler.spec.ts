@@ -41,6 +41,7 @@ describe('AssetPriceUpdatedEventHandler', () => {
     handler = new AssetPriceUpdatedEventHandler(
       {
         findById,
+        findByIds: jest.fn(),
         save,
         findBySlug: jest.fn(),
         findByName: jest.fn(),

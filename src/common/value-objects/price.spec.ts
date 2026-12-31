@@ -1,5 +1,6 @@
 import { AppError } from '@common/errors/app.error';
 import { Price } from './price';
+import { Quantity } from './quantity';
 
 describe('Price', () => {
   describe('fromDecimal', () => {
@@ -127,6 +128,39 @@ describe('Price', () => {
       expect(() => Price.fromMinor(Number.MAX_SAFE_INTEGER + 1)).toThrow(
         TypeError,
       );
+    });
+  });
+
+  describe('times', () => {
+    it('multiplies by a quantity exactly', () => {
+      const price = Price.fromDecimal('3.57').value;
+      const quantity = Quantity.fromDecimal('0.5').value;
+
+      const result = price.times(quantity);
+
+      expect(result.toString()).toBe('1.785');
+    });
+
+    it('multiplies an integer price by an integer quantity', () => {
+      const price = Price.fromDecimal('100').value;
+      const quantity = Quantity.fromDecimal('4').value;
+
+      expect(price.times(quantity).toString()).toBe('400');
+    });
+
+    it('rounds the product to 1e-8 half-up', () => {
+      const price = Price.fromDecimal('100').value;
+      // 100 × 0.123456789012345678 = 12.3456789012345678 → 12.34567890
+      const quantity = Quantity.fromDecimal('0.123456789012345678').value;
+
+      expect(price.times(quantity).toString()).toBe('12.3456789');
+    });
+
+    it('keeps a tiny product above zero', () => {
+      const price = Price.fromDecimal('0.00001234').value;
+      const quantity = Quantity.fromDecimal('1').value;
+
+      expect(price.times(quantity).toString()).toBe('0.00001234');
     });
   });
 

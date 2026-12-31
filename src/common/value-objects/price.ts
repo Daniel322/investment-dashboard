@@ -1,6 +1,7 @@
 import Decimal from 'decimal.js';
 import { AppError } from '@common/errors/app.error';
 import { Result } from '@common/utils/result';
+import { Quantity } from './quantity';
 
 const MINOR_SCALE = 8;
 const MINOR_MULTIPLIER = 10 ** MINOR_SCALE;
@@ -70,6 +71,18 @@ export class Price {
 
   public isNegative(): boolean {
     return this.value.isNegative();
+  }
+
+  /**
+   * Стоимость количества актива: цена × количество, округлённая до 1e-8 USD
+   * половиной вверх — в тех же единицах, в каких цена хранится.
+   */
+  public times(quantity: Quantity): Price {
+    return new Price(
+      this.value
+        .times(quantity.toString())
+        .toDecimalPlaces(MINOR_SCALE, Decimal.ROUND_HALF_UP),
+    );
   }
 
   public plus(other: Price): Price {

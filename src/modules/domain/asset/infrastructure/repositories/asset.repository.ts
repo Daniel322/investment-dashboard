@@ -99,6 +99,43 @@ export class AssetRepository implements IAssetRepository {
     return Result.success(result.value[0]);
   }
 
+  public async findByIds(
+    context: IContext,
+    ids: readonly AssetRecord['id'][],
+  ): Promise<Result<AssetRecord[], Error>> {
+    if (ids.length === 0) {
+      return Result.success([]);
+    }
+
+    context.startSection('asset.repository.find-by-ids');
+    try {
+      const result = await this.database.query<AssetRecord>(
+        context,
+        `
+          SELECT
+            id,
+            name,
+            slug,
+            type,
+            price,
+            rate,
+            created_at,
+            updated_at
+          FROM assets
+          WHERE id = ANY($1)
+        `,
+        [[...ids]],
+      );
+      if (result.isExceptional()) {
+        return Result.fail(result.exception);
+      }
+
+      return Result.success(result.value);
+    } finally {
+      context.endSection('asset.repository.find-by-ids');
+    }
+  }
+
   public async findBySlug(
     context: IContext,
     slug: AssetRecord['slug'],

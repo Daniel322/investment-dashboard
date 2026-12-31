@@ -18,6 +18,8 @@ export type IPortfolioItemRepository = {
     context: IContext,
     id: PortfolioItemRecord['id'],
   ): Promise<Result<PortfolioItemRecord | undefined, Error>>;
+  /** Все элементы разом, в порядке баланса и создания. */
+  list(context: IContext): Promise<Result<PortfolioItemRecord[], Error>>;
   /** Элементы портфеля в порядке создания. */
   findByPortfolio(
     context: IContext,

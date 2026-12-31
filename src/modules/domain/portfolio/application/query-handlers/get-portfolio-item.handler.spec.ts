@@ -116,6 +116,7 @@ function itemFake(
     save: jest.fn(),
     findById: jest.fn(),
     findByIdForUpdate: jest.fn(),
+    list: jest.fn(),
     findByPortfolio: jest.fn(),
     deleteById: jest.fn(),
     ...methods,
