@@ -13,12 +13,15 @@ import { SetAssetPriceCommandHandler } from './set-asset-price.handler';
 
 describe('SetAssetPriceCommandHandler', () => {
   const context = createContext();
+  const now = new Date('2024-06-01T00:00:00.000Z');
 
   let findById: jest.MockedFunction<IAssetRepository['findById']>;
   let publish: jest.MockedFunction<IEventPublisher['publish']>;
   let handler: SetAssetPriceCommandHandler;
 
   beforeEach(() => {
+    jest.useFakeTimers();
+    jest.setSystemTime(now);
     findById = jest.fn().mockResolvedValue(Result.success(createAsset()));
     publish = jest.fn().mockResolvedValue(Result.success({ id: 1 }));
     handler = new SetAssetPriceCommandHandler(repositoryFake({ findById }), {
@@ -50,7 +53,7 @@ describe('SetAssetPriceCommandHandler', () => {
         price: 1250000000,
         source: 'manual' as const,
       },
-      created_at: expect.any(Date),
+      created_at: now,
     });
     expect(result.isSuccess()).toBe(true);
     expect(result.value).toEqual(applied);
