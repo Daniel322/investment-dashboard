@@ -39,7 +39,19 @@ describe('HistoryQueryDto', () => {
     ['an empty from', { from: '' }],
     ['an unparsable to', { to: 'tomorrow' }],
     ['an empty to', { to: '' }],
+    ['a from without an offset', { from: '2026-12-30T05:00:00' }],
+    ['a date-only from', { from: '2026-12-30' }],
+    ['a to without an offset', { to: '2026-12-31T00:00:00' }],
+    ['a date-only to', { to: '2026-12-31' }],
   ])('rejects %s with 400', async (_case, params) => {
     await expect(parse(params)).rejects.toThrow(BadRequestException);
+  });
+
+  it('keeps dates with an explicit offset', async () => {
+    const zulu = await parse({ from: '2026-12-30T05:00:00Z' });
+    const msk = await parse({ from: '2026-12-30T05:00:00+03:00' });
+
+    expect(zulu.from).toBe('2026-12-30T05:00:00Z');
+    expect(msk.from).toBe('2026-12-30T05:00:00+03:00');
   });
 });

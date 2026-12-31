@@ -34,10 +34,10 @@ WITH points AS (
     AND jsonb_typeof(data->'price') = 'number'
 )
 SELECT (bucket AT TIME ZONE 'Europe/Moscow') AS bucket,
-       (array_agg(price ORDER BY id))[1]      AS open,
-       max(price)                             AS high,
-       min(price)                             AS low,
-       (array_agg(price ORDER BY id DESC))[1] AS close,
-       count(*)                               AS count
+       (array_agg(price ORDER BY created_at, id))[1]      AS open,
+       max(price)                                         AS high,
+       min(price)                                         AS low,
+       (array_agg(price ORDER BY created_at DESC, id DESC))[1] AS close,
+       count(*)                                           AS count
 FROM points GROUP BY bucket ORDER BY bucket
 `;

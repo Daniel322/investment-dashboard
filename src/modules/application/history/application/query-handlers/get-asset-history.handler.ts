@@ -143,8 +143,8 @@ export class GetAssetHistoryQueryHandler implements QueryHandler<
     );
   }
 
-  /** Цена из целых единиц 1e-8 USD строкой → десятичная строка USD. */
-  private toPrice(minor: string): string {
-    return Price.fromMinor(Number(minor)).toString();
+  /** Цена из целых единиц 1e-8 USD → десятичная строка USD. */
+  private toPrice(minor: number): string {
+    return Price.fromMinor(minor).toString();
   }
 }

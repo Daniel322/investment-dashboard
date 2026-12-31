@@ -33,9 +33,10 @@ describe('HistoryRepository', () => {
     });
 
     it('returns the raw rows of the connection', async () => {
+      // Соединение парсит int8 глобально, поэтому цены приходят числами.
       const rows = [
-        { time: new Date('2026-12-30T07:00:00.000Z'), price: '9750000000000' },
-        { time: new Date('2026-12-30T07:05:00.000Z'), price: '9761000000000' },
+        { time: new Date('2026-12-30T07:00:00.000Z'), price: 9750000000000 },
+        { time: new Date('2026-12-30T07:05:00.000Z'), price: 9761000000000 },
       ];
       query.mockResolvedValue(Result.success(rows));
 

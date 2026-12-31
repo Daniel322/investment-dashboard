@@ -69,8 +69,8 @@ describe('GetAssetHistoryQueryHandler', () => {
 
   it('reads raw points on the point step', async () => {
     const rows: HistoryPointRow[] = [
-      { time: new Date('2026-12-30T07:00:00.000Z'), price: '9750000000000' },
-      { time: new Date('2026-12-30T07:05:00.000Z'), price: '9761050000000' },
+      { time: new Date('2026-12-30T07:00:00.000Z'), price: 9750000000000 },
+      { time: new Date('2026-12-30T07:05:00.000Z'), price: 9761050000000 },
     ];
     points.mockResolvedValue(Result.success(rows));
 
@@ -107,11 +107,11 @@ describe('GetAssetHistoryQueryHandler', () => {
     const rows: HistoryCandleRow[] = [
       {
         bucket: new Date('2026-12-30T07:00:00.000Z'),
-        open: '9750000000000',
-        high: '9762050000000',
-        low: '9748000000000',
-        close: '9761000000000',
-        count: '12',
+        open: 9750000000000,
+        high: 9762050000000,
+        low: 9748000000000,
+        close: 9761000000000,
+        count: 12,
       },
     ];
     candles.mockResolvedValue(Result.success(rows));

@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { AssetModule } from '@domain/asset/asset.module';
-import { DatabaseModule } from '@infrastructure/database/database.module';
 import { HistoryRepository } from '@application/history/infrastructure/repositories/history.repository';
 import { IHistoryRepository } from '@application/history/infrastructure/repositories/history.repository.interface';
 import { historyRepositoryProvider } from '@application/history/infrastructure/repositories/history.repository.provider';
@@ -13,7 +12,7 @@ import { HistoryController } from '@application/history/infrastructure/controlle
  * агрегирует по часу и дню на стороне базы и отдаёт свечи для графика.
  */
 @Module({
-  imports: [DatabaseModule, AssetModule],
+  imports: [AssetModule],
   controllers: [HistoryController],
   providers: [
     HistoryRepository,
