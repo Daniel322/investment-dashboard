@@ -47,7 +47,7 @@ describe('SetAssetPriceCommandHandler', () => {
       data: {
         id: 'asset-1',
         price: 1250000000,
-        source: 'manual',
+        source: 'manual' as const,
       },
       created_at: expect.any(Date),
     });

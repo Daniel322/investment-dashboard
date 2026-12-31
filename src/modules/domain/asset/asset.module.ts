@@ -58,6 +58,7 @@ import { assetRepositoryProvider } from '@domain/asset/infrastructure/repositori
     IAssetRepository,
     IExchangeRates,
     ICreateAssetCommandHandler,
+    ISetAssetPriceCommandHandler,
     IAssetPriceUpdatedEventHandler,
     IListAssetsQueryHandler,
     ISearchAssetsQueryHandler,
