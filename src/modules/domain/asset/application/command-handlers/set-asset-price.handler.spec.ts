@@ -37,7 +37,8 @@ describe('SetAssetPriceCommandHandler', () => {
     // порядок: чтение, публикация, перечитывание
     expect(findById).toHaveBeenCalledTimes(2);
     expect(publish).toHaveBeenCalledTimes(1);
-    const event = publish.mock.calls[0]?.[1];
+    const event = publish.mock.calls[0]?.[1] as
+      AssetPriceUpdatedEvent | undefined;
     expect(event).toBeInstanceOf(AssetPriceUpdatedEvent);
     expect(event?.toRecord()).toEqual({
       id: undefined,
