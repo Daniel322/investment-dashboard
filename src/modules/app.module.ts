@@ -11,6 +11,7 @@ import { PortfolioModule } from '@domain/portfolio/portfolio.module';
 import { EventModule } from '@domain/event/event.module';
 import { SchedulerModule } from '@application/scheduler/scheduler.module';
 import { PositionsSyncModule } from '@application/positions-sync/positions-sync.module';
+import { HistoryModule } from '@application/history/history.module';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { PositionsSyncModule } from '@application/positions-sync/positions-sync.
     PortfolioModule,
     EventModule,
     PositionsSyncModule,
+    HistoryModule,
   ],
   providers: [
     {
