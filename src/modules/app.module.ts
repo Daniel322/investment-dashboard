@@ -4,6 +4,7 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
 import { EnvConfig } from '@infrastructure/config/config';
 import { APP_PIPE } from '@nestjs/core';
 import { DatabaseModule } from '@infrastructure/database/database.module';
+import { HealthModule } from '@infrastructure/health/health.module';
 import { BybitModule } from '@infrastructure/bybit/bybit.module';
 import { TInvestmentsModule } from '@infrastructure/t-investments/t-investments.module';
 import { AssetModule } from '@domain/asset/asset.module';
@@ -18,6 +19,7 @@ import { HistoryModule } from '@application/history/history.module';
     ConfigModule.forRoot(EnvConfig),
     EventEmitterModule.forRoot(),
     DatabaseModule.forRoot(),
+    HealthModule,
     BybitModule,
     TInvestmentsModule,
     SchedulerModule,
