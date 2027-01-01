@@ -1,0 +1,20 @@
+# Файл настроек с ключами в образ не попадает.
+.env
+.env.*
+
+# Сборка и зависимости собираются внутри образа.
+node_modules
+dist
+coverage
+
+# Лишнее для работы сервиса.
+.git
+.github
+.superpowers
+docs
+test
+*.md
+.nvmrc
+compose.yaml
+Dockerfile
+.dockerignore
